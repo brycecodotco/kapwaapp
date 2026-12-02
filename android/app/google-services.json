@@ -1,0 +1,99 @@
+{
+  "project_info": {
+    "project_number": "1036173742392",
+    "firebase_url": "https://kapwaflutter-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "kapwaflutter",
+    "storage_bucket": "kapwaflutter.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1036173742392:android:16c2cd0e85e7bb39ba31cd",
+        "android_client_info": {
+          "package_name": "com.company.kapwaapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1036173742392-pskds3kcol30pj0rr53us3oi2ltsl5ic.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.company.kapwaapp",
+            "certificate_hash": "bbe99eebe85a466c8bc124eb27dded996962d488"
+          }
+        },
+        {
+          "client_id": "1036173742392-i6qis5uf5itr1opdb0dvpo3ons72k15q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIyjx8DgVXOseQdjHWmab5OsLeJyQY4YU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1036173742392-i6qis5uf5itr1opdb0dvpo3ons72k15q.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1036173742392-cr80cmsp57je9bp9htg12u43b2pidg2h.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kapwaApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1036173742392:android:cbcade1932d21ba3ba31cd",
+        "android_client_info": {
+          "package_name": "com.example.kapwa_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1036173742392-439kpdub26od24biikss95lk7k8ifsut.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.kapwa_app",
+            "certificate_hash": "bbe99eebe85a466c8bc124eb27dded996962d488"
+          }
+        },
+        {
+          "client_id": "1036173742392-i6qis5uf5itr1opdb0dvpo3ons72k15q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIyjx8DgVXOseQdjHWmab5OsLeJyQY4YU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1036173742392-i6qis5uf5itr1opdb0dvpo3ons72k15q.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1036173742392-cr80cmsp57je9bp9htg12u43b2pidg2h.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kapwaApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
