@@ -3,8 +3,12 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../models/kapwa_models.dart';
 import '../providers/app_provider.dart';
+import '../widgets/kapwa_animations.dart';
+import 'home_jobs_screen.dart';
 import 'payment_screen.dart';
 import 'rating_screen.dart';
+import 'chat_screen.dart';
+import 'user_profile_screen.dart';
 
 class JobDetailsScreen extends StatelessWidget {
   final JobPost job;
@@ -13,18 +17,25 @@ class JobDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
-    final isSaved = app.savedJobIds.contains(job.id);
+    final liveJob = app.jobs.firstWhere((j) => j.id == job.id, orElse: () => job);
+    final isSaved = app.savedJobIds.contains(liveJob.id);
     final isCustomer = app.currentUser?.role == 'customer';
+    final alreadyApplied = liveJob.applicants.any((a) => a.workerId == app.currentUser?.id);
+    final usualCategories = app.usualJobCategoriesForClient(liveJob.customerId);
+    final clientReviewsCount = app.reviewsForUser(liveJob.customerId).length;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Job details'),
-        backgroundColor: Colors.transparent,
         actions: [
-          IconButton(
-            icon: Icon(isSaved ? Icons.favorite : Icons.favorite_border, color: isSaved ? Colors.redAccent : null),
-            onPressed: () => app.toggleSaveJob(job.id),
-          ),
+          if (!isCustomer)
+            IconButton(
+              icon: Icon(
+                isSaved ? Icons.favorite : Icons.favorite_border,
+                color: isSaved ? AppColors.errorBrick : null,
+              ),
+              onPressed: () => app.toggleSaveJob(liveJob.id),
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -33,146 +44,294 @@ class JobDetailsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              height: 110,
+              height: 150,
               width: double.infinity,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.surfaceTan,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Chip(label: Text(job.category), backgroundColor: AppColors.primaryTeal.withAlpha(40)),
-                  const Icon(Icons.auto_awesome, color: AppColors.primaryTeal, size: 32),
-                ],
-              ),
+              child: (liveJob.photoPath != null && liveJob.photoPath!.isNotEmpty)
+                  ? Image.network(
+                      liveJob.photoPath!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _categoryBanner(liveJob),
+                    )
+                  : _categoryBanner(liveJob),
             ),
             const SizedBox(height: 16),
-            Text(job.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(liveJob.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
             Row(
               children: [
-                Text('₱${job.budget.toStringAsFixed(0)}',
-                    style: const TextStyle(color: AppColors.primaryTeal, fontSize: 20, fontWeight: FontWeight.bold)),
-                const Text('  fixed price', style: TextStyle(color: AppColors.textMuted)),
+                Text(
+                  '₱${liveJob.budget.toStringAsFixed(0)}',
+                  style: const TextStyle(color: AppColors.primaryBrown, fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const Text('  fixed price', style: TextStyle(color: AppColors.mutedBrown)),
                 const Spacer(),
-                Chip(label: Text(job.status)),
+                Chip(label: Text(liveJob.status), backgroundColor: AppColors.surfaceTan),
               ],
             ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(backgroundColor: AppColors.primaryTeal, child: Text(job.posterInitials)),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(job.posterName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text('★★★★★ ${job.posterRating} • ${job.posterCompletedJobs} jobs',
-                          style: const TextStyle(color: AppColors.accentAmber, fontSize: 12)),
-                    ],
+            const SizedBox(height: 14),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.push(
+                context,
+                kapwaRoute(
+                  UserProfileScreen(
+                    userId: liveJob.customerId,
+                    fallbackName: liveJob.posterName,
+                    forceRole: 'customer',
                   ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.primaryTeal),
+                ),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: AppColors.primaryBrown,
+                          child: Text(liveJob.posterInitials, style: const TextStyle(color: Colors.white)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(liveJob.posterName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.verified_rounded, size: 15, color: AppColors.successOlive),
+                                ],
+                              ),
+                              Text(
+                                '★ ${liveJob.posterRating} • $clientReviewsCount reviews • Tap for profile',
+                                style: const TextStyle(color: AppColors.caramel, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: AppColors.mutedBrown),
+                      ],
                     ),
-                    child: const Text('Verified', style: TextStyle(color: AppColors.primaryTeal, fontSize: 12)),
-                  ),
-                ],
+                    if (usualCategories.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Usually posts: ${usualCategories.entries.map((e) => "${e.key} (${e.value})").join(", ")}',
+                        style: const TextStyle(color: AppColors.mutedBrown, fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.location_on_outlined, color: AppColors.textMuted),
-              title: Text(job.location),
-              trailing: Text(job.distance, style: const TextStyle(fontWeight: FontWeight.bold)),
+              leading: const Icon(Icons.location_on_outlined, color: AppColors.primaryBrown),
+              title: Text(liveJob.location),
+              trailing: Text(liveJob.distance, style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.access_time, color: AppColors.textMuted),
-              title: Text(job.schedule),
-              trailing: Text('About ${job.duration}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              leading: const Icon(Icons.schedule_rounded, color: AppColors.primaryBrown),
+              title: Text(liveJob.schedule),
+              trailing: Text('About ${liveJob.duration}', style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
             const Divider(color: AppColors.border),
             const SizedBox(height: 8),
-            Text(job.description, style: const TextStyle(height: 1.5)),
-            const SizedBox(height: 16),
-            Text('${job.applicants.length} applicants (${job.applicants.join(", ")})',
-                style: const TextStyle(color: AppColors.textMuted)),
+            Text(liveJob.description, style: const TextStyle(height: 1.5)),
+            const SizedBox(height: 18),
+            if (isCustomer && liveJob.status == 'Open') ...[
+              const Text('Applicants (tap to view profile)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (liveJob.applicants.isEmpty)
+                const Text('Waiting for workers to apply...', style: TextStyle(color: AppColors.mutedBrown))
+              else
+                ...liveJob.applicants.map(
+                  (applicant) => Card(
+                    color: AppColors.surface,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      onTap: () => Navigator.push(
+                        context,
+                        kapwaRoute(
+                          UserProfileScreen(
+                            userId: applicant.workerId,
+                            fallbackName: applicant.workerName,
+                            forceRole: 'worker',
+                          ),
+                        ),
+                      ),
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.caramel,
+                        child: Text(applicant.initials, style: const TextStyle(color: Colors.white)),
+                      ),
+                      title: Text(applicant.workerName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('★ ${applicant.rating} • ${applicant.completedJobs} completed'),
+                      trailing: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryBrown,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () async {
+                          await KapwaLoader.run(
+                            context,
+                            () => app.bookWorker(liveJob, applicant),
+                            message: 'Booking worker...',
+                          );
+                          if (!context.mounted) return;
+                          Navigator.push(context, kapwaRoute(PaymentScreen(job: liveJob)));
+                        },
+                        child: const Text('Book'),
+                      ),
+                    ),
+                  ),
+                ),
+            ] else
+              Text('${liveJob.applicants.length} applicant(s)', style: const TextStyle(color: AppColors.mutedBrown)),
           ],
         ),
       ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(16),
-        child: _buildActionButton(context, app, isCustomer),
+        child: _buildBottomBar(context, app, liveJob, isCustomer, alreadyApplied),
       ),
     );
   }
 
-  Widget _buildActionButton(BuildContext context, AppProvider app, bool isCustomer) {
-    if (job.status == 'Completed') {
+  Widget _categoryBanner(JobPost liveJob) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Chip(label: Text(liveJob.category), backgroundColor: AppColors.surface),
+        const SizedBox(height: 6),
+        Icon(HomeJobsScreen.categoryIcon(liveJob.category), color: AppColors.primaryBrown, size: 42),
+      ],
+    );
+  }
+
+  Widget _buildBottomBar(
+    BuildContext context,
+    AppProvider app,
+    JobPost liveJob,
+    bool isCustomer,
+    bool alreadyApplied,
+  ) {
+    if (liveJob.status == 'Completed') {
+      final rated = isCustomer ? liveJob.customerRated : liveJob.workerRated;
       return ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentAmber, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RatingScreen(job: job))),
-        child: const Text('Rate & Review', style: TextStyle(fontWeight: FontWeight.bold)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.goldenTan,
+          foregroundColor: AppColors.cocoaText,
+          minimumSize: const Size.fromHeight(52),
+        ),
+        onPressed: rated ? null : () => Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob))),
+        child: Text(rated ? 'Review Submitted' : 'Rate & Review', style: const TextStyle(fontWeight: FontWeight.bold)),
       );
     }
+
     if (isCustomer) {
-      if (job.status == 'Open') {
+      if (liveJob.status == 'Accepted') {
         return ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryTeal, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-          onPressed: () {
-            app.bookWorker(job, 'Mario D.');
-            Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentScreen(job: job)));
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryBrown,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(52),
+          ),
+          onPressed: () => Navigator.push(context, kapwaRoute(PaymentScreen(job: liveJob))),
+          child: const Text('Pay to Start Job', style: TextStyle(fontWeight: FontWeight.bold)),
+        );
+      }
+      if (liveJob.status == 'Awaiting Confirmation' || liveJob.status == 'In Progress') {
+        return ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.goldenTan,
+            foregroundColor: AppColors.cocoaText,
+            minimumSize: const Size.fromHeight(52),
+          ),
+          onPressed: () async {
+            await KapwaLoader.run(
+              context,
+              () => app.confirmCompletion(liveJob),
+              message: 'Releasing payment...',
+            );
+            if (!context.mounted) return;
+            Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob)));
           },
-          child: const Text('Book Worker (Mario D.) & Pay', style: TextStyle(fontWeight: FontWeight.bold)),
+          child: const Text('Confirm Completion & Release Pay', style: TextStyle(fontWeight: FontWeight.bold)),
         );
       }
-      if (job.status == 'Accepted') {
-        return ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryTeal, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentScreen(job: job))),
-          child: const Text('Proceed to Payment', style: TextStyle(fontWeight: FontWeight.bold)),
-        );
-      }
-      return ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentAmber, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-        onPressed: () {
-          app.confirmCompletion(job);
-          Navigator.push(context, MaterialPageRoute(builder: (_) => RatingScreen(job: job)));
-        },
-        child: const Text('Confirm Completion & Release Pay', style: TextStyle(fontWeight: FontWeight.bold)),
-      );
+      return const SizedBox.shrink();
     } else {
-      if (job.status == 'In Progress') {
+      if (liveJob.status == 'In Progress' && liveJob.assignedWorkerId == app.currentUser?.id) {
         return ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentAmber, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-          onPressed: () {
-            app.markJobDone(job);
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marked as done! Waiting for customer confirmation.')));
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.goldenTan,
+            foregroundColor: AppColors.cocoaText,
+            minimumSize: const Size.fromHeight(52),
+          ),
+          onPressed: () async {
+            await KapwaLoader.run(
+              context,
+              () => app.markJobDone(liveJob),
+              message: 'Updating status...',
+            );
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Marked as done! Waiting for client confirmation.')),
+            );
           },
           child: const Text('Mark as Done', style: TextStyle(fontWeight: FontWeight.bold)),
         );
       }
-      return ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryTeal, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(50)),
-        onPressed: () {
-          app.applyToJob(job);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Application sent!')));
-        },
-        child: const Text('Apply now', style: TextStyle(fontWeight: FontWeight.bold)),
+      if (liveJob.status != 'Open') return const SizedBox.shrink();
+
+      return Row(
+        children: [
+          IconButton.outlined(
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => Navigator.push(context, kapwaRoute(JobChatDetailScreen(job: liveJob))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBrown,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: alreadyApplied
+                  ? null
+                  : () async {
+                      await KapwaLoader.run(
+                        context,
+                        () => app.applyToJob(liveJob),
+                        message: 'Sending application...',
+                      );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Application sent!')),
+                      );
+                    },
+              child: Text(
+                alreadyApplied ? 'Already Applied' : 'Apply now',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
       );
     }
   }

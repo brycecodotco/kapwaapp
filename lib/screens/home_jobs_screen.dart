@@ -2,26 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../providers/app_provider.dart';
+import '../widgets/kapwa_animations.dart';
 import 'job_details_screen.dart';
 
 class HomeJobsScreen extends StatelessWidget {
   const HomeJobsScreen({super.key});
 
-  IconData _catIcon(String cat) {
+  static IconData categoryIcon(String cat) {
     switch (cat) {
-      case 'Cleaning': return Icons.auto_awesome;
-      case 'Repairs': return Icons.build_outlined;
-      case 'Delivery': return Icons.local_shipping_outlined;
-      default: return Icons.menu_book_outlined;
-    }
-  }
-
-  Color _catColor(String cat) {
-    switch (cat) {
-      case 'Cleaning': return AppColors.primaryTeal;
-      case 'Repairs': return AppColors.accentAmber;
-      case 'Delivery': return AppColors.errorRed;
-      default: return Colors.indigoAccent;
+      case 'Cleaning': return Icons.cleaning_services_rounded;
+      case 'Repairs': return Icons.handyman_rounded;
+      case 'Delivery': return Icons.local_shipping_rounded;
+      default: return Icons.school_rounded;
     }
   }
 
@@ -30,6 +22,9 @@ class HomeJobsScreen extends StatelessWidget {
     final app = context.watch<AppProvider>();
     final user = app.currentUser;
     final categories = ['Cleaning', 'Repairs', 'Delivery', 'Tutoring'];
+    final list = app.workerOpenJobs;
+    final locations = app.availableLocations;
+    final currentLoc = locations.contains(app.locationFilter) ? app.locationFilter : 'All Locations';
 
     return SafeArea(
       child: Padding(
@@ -41,115 +36,183 @@ class HomeJobsScreen extends StatelessWidget {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.primaryTeal,
-                  child: Text(user?.initials ?? 'MD', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                  backgroundColor: AppColors.primaryBrown,
+                  child: Text(user?.initials ?? 'W', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Good morning', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                    Text(user?.name ?? 'Mario', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text('Worker Portal', style: TextStyle(color: AppColors.caramel, fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text('Good day, ${user?.name ?? 'Worker'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.notifications_none),
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('No new notifications')),
-                  ),
+                  tooltip: 'Saved Jobs',
+                  icon: Icon(app.showSavedOnly ? Icons.favorite : Icons.favorite_border,
+                      color: app.showSavedOnly ? AppColors.errorBrick : AppColors.primaryBrown),
+                  onPressed: app.toggleShowSavedOnly,
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             TextField(
               onChanged: app.setSearch,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search jobs near you',
+                hintText: 'Search jobs by title, category, or place...',
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
+            // Adjustable Location & Sort filters (Not locked to user address!)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: currentLoc,
+                        icon: const Icon(Icons.location_on_outlined, size: 18, color: AppColors.primaryBrown),
+                        items: locations.map((l) => DropdownMenuItem(value: l, child: Text(l, style: const TextStyle(fontSize: 13)))).toList(),
+                        onChanged: (v) {
+                          if (v != null) app.setLocationFilter(v);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: app.sortBy,
+                        icon: const Icon(Icons.sort_rounded, size: 18, color: AppColors.primaryBrown),
+                        items: ['Newest', 'Highest Pay', 'Lowest Pay']
+                            .map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13))))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) app.setSortBy(v);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: categories.map((cat) {
                 final selected = app.selectedCategory == cat;
-                final color = _catColor(cat);
                 return GestureDetector(
                   onTap: () => app.setCategory(cat),
                   child: Column(
                     children: [
-                      Container(
-                        width: 66,
-                        height: 54,
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 68,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: selected ? color.withAlpha(60) : AppColors.surface,
+                          color: selected ? AppColors.primaryBrown : AppColors.surface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: selected ? color : AppColors.border),
+                          border: Border.all(color: selected ? AppColors.primaryBrown : AppColors.border),
                         ),
-                        child: Icon(_catIcon(cat), color: color),
+                        child: Icon(categoryIcon(cat), color: selected ? Colors.white : AppColors.primaryBrown),
                       ),
-                      const SizedBox(height: 6),
-                      Text(cat, style: TextStyle(fontSize: 12, color: selected ? Colors.white : AppColors.textMuted)),
+                      const SizedBox(height: 4),
+                      Text(cat, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
                     ],
                   ),
                 );
               }).toList(),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Jobs near you', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(app.showSavedOnly ? 'Saved jobs' : 'Available jobs (${list.length})',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 TextButton(
-                  onPressed: () => app.setCategory('All'),
-                  child: const Text('See all', style: TextStyle(color: AppColors.primaryTeal)),
+                  onPressed: () {
+                    if (app.showSavedOnly) app.toggleShowSavedOnly();
+                    app.setCategory('All');
+                    app.setLocationFilter('All Locations');
+                  },
+                  child: const Text('Reset filters', style: TextStyle(color: AppColors.primaryBrown)),
                 ),
               ],
             ),
             Expanded(
-              child: ListView.builder(
-                itemCount: app.filteredJobs.length,
-                itemBuilder: (context, i) {
-                  final job = app.filteredJobs[i];
-                  final color = _catColor(job.category);
-                  return Card(
-                    color: AppColors.surface,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: color.withAlpha(40),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(_catIcon(job.category), color: color),
-                      ),
-                      title: Text(job.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('📍 ${job.location.split(',').first} • ${job.distance}',
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('₱${job.budget.toStringAsFixed(0)}',
-                              style: const TextStyle(color: AppColors.primaryTeal, fontWeight: FontWeight.bold, fontSize: 15)),
-                          Text(job.duration, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              child: RefreshIndicator(
+                onRefresh: app.refreshJobs,
+                child: list.isEmpty
+                    ? ListView(
+                        children: const [
+                          SizedBox(height: 60),
+                          Center(child: Text('No open jobs match your filter.\nPull down to refresh.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.mutedBrown))),
                         ],
+                      )
+                    : ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, i) {
+                          final job = list[i];
+                          return AnimatedEntrance(
+                            delayMs: i * 40,
+                            child: Card(
+                              color: AppColors.surface,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: const BorderSide(color: AppColors.border),
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                leading: Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(color: AppColors.surfaceTan, borderRadius: BorderRadius.circular(12)),
+                                  child: Icon(categoryIcon(job.category), color: AppColors.primaryBrown),
+                                ),
+                                title: Text(job.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Row(
+                                  children: [
+                                    const Icon(Icons.location_on_outlined, size: 14, color: AppColors.mutedBrown),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text('${job.location} • ${job.distance}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: AppColors.mutedBrown, fontSize: 12)),
+                                    ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text('₱${job.budget.toStringAsFixed(0)}',
+                                        style: const TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.bold, fontSize: 16)),
+                                    Text(job.duration, style: const TextStyle(color: AppColors.mutedBrown, fontSize: 11)),
+                                  ],
+                                ),
+                                onTap: () => Navigator.push(context, kapwaRoute(JobDetailsScreen(job: job))),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => JobDetailsScreen(job: job)),
-                      ),
-                    ),
-                  );
-                },
               ),
             ),
           ],

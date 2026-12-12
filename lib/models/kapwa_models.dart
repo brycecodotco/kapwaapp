@@ -5,10 +5,20 @@ class KapwaUser {
   String email;
   String role; // 'customer', 'worker', 'admin'
   String address;
+  String? photoUrl;
+  String phone;
+  String bio;
+  // Small Business fields for Workers
+  bool hasBusiness;
+  String businessName;
+  String businessServices;
+  String businessHours;
+  String businessExperience;
   double rating;
   int completedJobs;
   bool isVerified;
   String status; // 'Active', 'Suspended'
+  bool roleChosen;
 
   KapwaUser({
     required this.id,
@@ -17,10 +27,35 @@ class KapwaUser {
     required this.email,
     required this.role,
     required this.address,
-    this.rating = 4.8,
+    this.photoUrl,
+    this.phone = '',
+    this.bio = '',
+    this.hasBusiness = false,
+    this.businessName = '',
+    this.businessServices = '',
+    this.businessHours = '',
+    this.businessExperience = '',
+    this.rating = 5.0,
     this.completedJobs = 0,
     this.isVerified = true,
     this.status = 'Active',
+    this.roleChosen = true,
+  });
+}
+
+class JobApplicant {
+  final String workerId;
+  final String workerName;
+  final String initials;
+  final double rating;
+  final int completedJobs;
+
+  JobApplicant({
+    required this.workerId,
+    required this.workerName,
+    required this.initials,
+    required this.rating,
+    required this.completedJobs,
   });
 }
 
@@ -32,7 +67,7 @@ class JobPost {
   double posterRating;
   int posterCompletedJobs;
   String title;
-  String category; // Cleaning, Repairs, Delivery, Tutoring
+  String category;
   String description;
   String location;
   String distance;
@@ -40,10 +75,13 @@ class JobPost {
   String duration;
   double budget;
   String? photoPath;
-  String status; // Open, Accepted, In Progress, Awaiting Confirmation, Completed, Removed
-  List<String> applicants;
+  String status;
+  List<JobApplicant> applicants;
   String? assignedWorkerId;
   String? assignedWorkerName;
+  bool customerRated;
+  bool workerRated;
+  int createdAt;
 
   JobPost({
     required this.id,
@@ -62,23 +100,36 @@ class JobPost {
     required this.budget,
     this.photoPath,
     this.status = 'Open',
-    List<String>? applicants,
+    List<JobApplicant>? applicants,
     this.assignedWorkerId,
     this.assignedWorkerName,
+    this.customerRated = false,
+    this.workerRated = false,
+    this.createdAt = 0,
   }) : applicants = applicants ?? [];
 }
 
-class ChatMessage {
-  final String senderName;
-  final String text;
-  final String time;
-  final bool isMe;
+class ReviewItem {
+  final String id;
+  final String fromUserId;
+  final String fromUserName;
+  final String toUserId;
+  final String jobTitle;
+  final int stars;
+  final List<String> tags;
+  final String comment;
+  final int ts;
 
-  ChatMessage({
-    required this.senderName,
-    required this.text,
-    required this.time,
-    required this.isMe,
+  ReviewItem({
+    required this.id,
+    required this.fromUserId,
+    required this.fromUserName,
+    required this.toUserId,
+    required this.jobTitle,
+    required this.stars,
+    required this.tags,
+    required this.comment,
+    required this.ts,
   });
 }
 
@@ -90,7 +141,7 @@ class PaymentTx {
   final double commission;
   final double workerAmount;
   final String method;
-  String status; // Held, Released
+  String status;
 
   PaymentTx({
     required this.id,

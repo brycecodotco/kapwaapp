@@ -8,9 +8,7 @@ import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
     ChangeNotifierProvider(
@@ -19,16 +17,38 @@ Future<void> main() async {
         debugShowCheckedModeBanner: false,
         title: 'Kapwa',
         theme: ThemeData(
-          brightness: Brightness.dark,
+          brightness: Brightness.light,
           scaffoldBackgroundColor: AppColors.background,
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primaryTeal,
-            secondary: AppColors.accentAmber,
+          appBarTheme: const AppBarTheme(
+            backgroundColor: AppColors.background,
+            foregroundColor: AppColors.cocoaText,
+            elevation: 0,
+          ),
+          colorScheme: const ColorScheme.light(
+            primary: AppColors.primaryBrown,
+            secondary: AppColors.caramel,
+            surface: AppColors.surface,
+            onSurface: AppColors.cocoaText,
+          ),
+          textTheme: ThemeData.light().textTheme.apply(
+            bodyColor: AppColors.cocoaText,
+            displayColor: AppColors.cocoaText,
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
             fillColor: AppColors.surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.primaryBrown, width: 1.5),
+            ),
           ),
         ),
         home: const LoginScreen(),

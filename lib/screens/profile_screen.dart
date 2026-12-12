@@ -1,9 +1,11 @@
-// lib/screens/profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../providers/app_provider.dart';
+import '../widgets/kapwa_animations.dart';
+import 'edit_profile_screen.dart';
 import 'login_screen.dart';
+import 'user_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -12,32 +14,77 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
     final user = app.currentUser;
+    if (user == null) return const SizedBox.shrink();
+
+    final isWorker = user.role == 'worker';
+    final workerJobs = app.jobHistoryForWorker(user.id);
+    final completedCount = isWorker
+        ? workerJobs.where((j) => j.status == 'Completed').length
+        : app.clientMyJobs.where((j) => j.status == 'Completed').length;
+
+    void openEdit() {
+      Navigator.push(context, kapwaRoute(const EditProfileScreen()));
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Me'), backgroundColor: Colors.transparent),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(
+        title: const Text('My Profile', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: 'Edit Profile',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: openEdit,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         child: Column(
           children: [
-            CircleAvatar(radius: 36, backgroundColor: AppColors.primaryTeal, child: Text(user?.initials ?? 'U', style: const TextStyle(fontSize: 24, color: Colors.black))),
-            const SizedBox(height: 12),
-            Text(user?.name ?? 'User', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            Text('${user?.role.toUpperCase()} • ${user?.address}', style: const TextStyle(color: AppColors.textMuted)),
-            const SizedBox(height: 24),
-            SwitchListTile(
-              title: const Text('Simulate Offline Mode (Test NF-005)'),
-              value: app.simulateOffline,
-              onChanged: (v) => app.setOfflineMode(v),
+            ProfileContentBody(
+              name: user.name,
+              initials: user.initials,
+              email: user.email,
+              phone: user.phone,
+              bio: user.bio,
+              photoUrl: user.photoUrl,
+              address: user.address,
+              role: user.role,
+              hasBusiness: user.hasBusiness,
+              businessName: user.businessName,
+              businessServices: user.businessServices,
+              businessHours: user.businessHours,
+              businessExperience: user.businessExperience,
+              rating: user.rating,
+              completedJobs: completedCount,
+              isVerified: user.isVerified,
+              earnings: app.workerTotalEarnings(user.id),
+              workerJobs: workerJobs,
+              clientCategories: app.usualJobCategoriesForClient(user.id),
+              reviews: app.reviewsForUser(user.id),
+              onEditTap: openEdit,
             ),
-            const Spacer(),
+            const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () {
-                  app.logout();
-                  Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+              height: 50,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: AppColors.errorBrick),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.logout_rounded, color: AppColors.errorBrick, size: 20),
+                label: const Text(
+                  'Log out',
+                  style: TextStyle(color: AppColors.errorBrick, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                onPressed: () async {
+                  await KapwaLoader.run(context, () => app.logout(), message: 'Logging out...');
+                  if (!context.mounted) return;
+                  Navigator.pushAndRemoveUntil(context, kapwaRoute(const LoginScreen()), (_) => false);
                 },
-                child: const Text('Log out', style: TextStyle(color: AppColors.errorRed)),
               ),
             ),
           ],

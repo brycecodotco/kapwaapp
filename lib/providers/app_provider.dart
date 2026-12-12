@@ -1,135 +1,197 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:image_picker/image_picker.dart';
+import '../core/error_messages.dart';
 import '../models/kapwa_models.dart';
 import '../services/cloudinary_service.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:google_sign_in/google_sign_in.dart';
 
 class AppProvider extends ChangeNotifier {
   static const double serviceFee = 20.0;
   static const double commissionRate = 0.10;
+  static const String _dbUrl = 'https://kapwaflutter-default-rtdb.asia-southeast1.firebasedatabase.app';
 
   final _auth = FirebaseAuth.instance;
-  final _db = FirebaseDatabase.instance.ref();
+  late final DatabaseReference _db = FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: _dbUrl,
+  ).ref();
   final _cloudinary = CloudinaryService();
 
   KapwaUser? currentUser;
+  User? _pendingGoogleUser;
   String searchQuery = '';
   String selectedCategory = 'All';
+  String locationFilter = 'All Locations';
+  String sortBy = 'Newest';
+  bool showSavedOnly = false;
   final Set<String> savedJobIds = {};
   bool simulateOffline = false;
 
   List<KapwaUser> users = [];
   List<JobPost> jobs = [];
-  List<ChatMessage> messages = [];
+  List<ReviewItem> reviews = [];
   List<PaymentTx> transactions = [];
 
   StreamSubscription? _jobsSub;
   StreamSubscription? _usersSub;
-  StreamSubscription? _chatSub;
+  StreamSubscription? _reviewsSub;
   StreamSubscription? _txSub;
+
+  KapwaUser _userFromMap(String id, Map<dynamic, dynamic> m, {String fallbackEmail = ''}) {
+    return KapwaUser(
+      id: id,
+      name: (m['name'] ?? '').toString(),
+      initials: (m['initials'] ?? 'U').toString(),
+      email: (m['email'] ?? fallbackEmail).toString(),
+      role: (m['role'] ?? 'worker').toString(),
+      address: (m['address'] ?? '').toString(),
+      photoUrl: m['photoUrl']?.toString(),
+      phone: (m['phone'] ?? '').toString(),
+      bio: (m['bio'] ?? '').toString(),
+      hasBusiness: m['hasBusiness'] == true,
+      businessName: (m['businessName'] ?? '').toString(),
+      businessServices: (m['businessServices'] ?? '').toString(),
+      businessHours: (m['businessHours'] ?? '').toString(),
+      businessExperience: (m['businessExperience'] ?? '').toString(),
+      rating: (m['rating'] ?? 5.0).toDouble(),
+      completedJobs: (m['completedJobs'] ?? 0) is int ? m['completedJobs'] : 0,
+      isVerified: m['isVerified'] ?? true,
+      status: (m['status'] ?? 'Active').toString(),
+      roleChosen: m['roleChosen'] == true,
+    );
+  }
+
+  List<JobPost> _parseJobs(dynamic raw) {
+    if (raw == null || raw is! Map) return [];
+    final List<JobPost> parsed = [];
+    raw.forEach((key, value) {
+      try {
+        if (value is! Map) return;
+        final m = Map<dynamic, dynamic>.from(value);
+        final rawApps = m['applicants'];
+        final List<JobApplicant> appList = [];
+        if (rawApps is Map) {
+          rawApps.forEach((k, v) {
+            if (v is Map) {
+              appList.add(JobApplicant(
+                workerId: k.toString(),
+                workerName: (v['workerName'] ?? 'Worker').toString(),
+                initials: (v['initials'] ?? 'W').toString(),
+                rating: (v['rating'] ?? 5.0).toDouble(),
+                completedJobs: (v['completedJobs'] ?? 0) is int ? v['completedJobs'] : 0,
+              ));
+            }
+          });
+        }
+        parsed.add(JobPost(
+          id: key.toString(),
+          customerId: (m['customer_id'] ?? '').toString(),
+          posterName: (m['posterName'] ?? 'Client').toString(),
+          posterInitials: (m['posterInitials'] ?? 'C').toString(),
+          posterRating: (m['posterRating'] ?? 5.0).toDouble(),
+          posterCompletedJobs: (m['posterCompletedJobs'] ?? 0) is int ? m['posterCompletedJobs'] : 0,
+          title: (m['title'] ?? '').toString(),
+          category: (m['category'] ?? 'Cleaning').toString(),
+          description: (m['description'] ?? '').toString(),
+          location: (m['location'] ?? '').toString(),
+          distance: (m['distance'] ?? '1.2 km').toString(),
+          schedule: (m['schedule'] ?? '').toString(),
+          duration: (m['duration'] ?? '2 hrs').toString(),
+          budget: (m['budget'] ?? 0).toDouble(),
+          photoPath: m['photoUrl']?.toString(),
+          status: (m['status'] ?? 'Open').toString(),
+          applicants: appList,
+          assignedWorkerId: m['assignedWorkerId']?.toString(),
+          assignedWorkerName: m['assignedWorkerName']?.toString(),
+          customerRated: m['customerRated'] == true,
+          workerRated: m['workerRated'] == true,
+          createdAt: (m['createdAt'] ?? 0) is int ? m['createdAt'] : 0,
+        ));
+      } catch (e) {
+        debugPrint('Job parse skip: $e');
+      }
+    });
+    parsed.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return parsed;
+  }
 
   void _startListeners() {
     _jobsSub?.cancel();
     _jobsSub = _db.child('jobs').onValue.listen((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>?;
-      if (data == null) {
-        jobs = [];
-      } else {
-        jobs = data.entries.map((e) {
-          final m = Map<dynamic, dynamic>.from(e.value);
-          return JobPost(
-            id: e.key,
-            customerId: m['customer_id'] ?? '',
-            posterName: m['posterName'] ?? 'User',
-            posterInitials: m['posterInitials'] ?? 'U',
-            posterRating: (m['posterRating'] ?? 4.8).toDouble(),
-            posterCompletedJobs: m['posterCompletedJobs'] ?? 0,
-            title: m['title'] ?? '',
-            category: m['category'] ?? 'Cleaning',
-            description: m['description'] ?? '',
-            location: m['location'] ?? '',
-            distance: m['distance'] ?? '1.0 km',
-            schedule: m['schedule'] ?? '',
-            duration: m['duration'] ?? '2 hrs',
-            budget: (m['budget'] ?? 0).toDouble(),
-            photoPath: m['photoUrl'],
-            status: m['status'] ?? 'Open',
-            applicants: m['applicants'] != null ? List<String>.from(m['applicants']) : [],
-            assignedWorkerId: m['assignedWorkerId'],
-            assignedWorkerName: m['assignedWorkerName'],
-          );
-        }).toList().reversed.toList();
-      }
+      jobs = _parseJobs(event.snapshot.value);
       notifyListeners();
     });
 
     _usersSub?.cancel();
     _usersSub = _db.child('users').onValue.listen((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>?;
-      if (data == null) {
+      final data = event.snapshot.value;
+      if (data is! Map) {
         users = [];
       } else {
         users = data.entries.map((e) {
           final m = Map<dynamic, dynamic>.from(e.value);
-          return KapwaUser(
-            id: e.key,
-            name: m['name'] ?? '',
-            initials: m['initials'] ?? 'U',
-            email: m['email'] ?? '',
-            role: m['role'] ?? 'worker',
-            address: m['address'] ?? '',
-            rating: (m['rating'] ?? 4.8).toDouble(),
-            completedJobs: m['completedJobs'] ?? 0,
-            isVerified: m['isVerified'] ?? true,
-            status: m['status'] ?? 'Active',
-          );
+          return _userFromMap(e.key.toString(), m);
         }).toList();
+
+        if (currentUser != null) {
+          final me = users.where((u) => u.id == currentUser!.id).toList();
+          if (me.isNotEmpty) currentUser = me.first;
+        }
       }
       notifyListeners();
     });
 
-    _chatSub?.cancel();
-    _chatSub = _db.child('chats/general').onValue.listen((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>?;
-      if (data == null) {
-        messages = [];
+    _reviewsSub?.cancel();
+    _reviewsSub = _db.child('reviews').onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data is! Map) {
+        reviews = [];
       } else {
-        final entries = data.entries.toList()
-          ..sort((a, b) => (a.value['ts'] ?? 0).compareTo(b.value['ts'] ?? 0));
-        messages = entries.map((e) {
-          final m = Map<dynamic, dynamic>.from(e.value);
-          return ChatMessage(
-            senderName: m['senderName'] ?? '',
-            text: m['text'] ?? '',
-            time: m['time'] ?? '',
-            isMe: m['senderId'] == currentUser?.id,
-          );
-        }).toList();
+        final list = <ReviewItem>[];
+        data.forEach((k, v) {
+          if (v is Map) {
+            list.add(ReviewItem(
+              id: k.toString(),
+              fromUserId: (v['fromUserId'] ?? '').toString(),
+              fromUserName: (v['fromUserName'] ?? 'Kapwa User').toString(),
+              toUserId: (v['toUserId'] ?? '').toString(),
+              jobTitle: (v['jobTitle'] ?? 'Small Job').toString(),
+              stars: (v['stars'] ?? 5) is int ? v['stars'] : 5,
+              tags: v['tags'] is List ? List<String>.from(v['tags']) : [],
+              comment: (v['comment'] ?? '').toString(),
+              ts: (v['ts'] ?? 0) is int ? v['ts'] : 0,
+            ));
+          }
+        });
+        list.sort((a, b) => b.ts.compareTo(a.ts));
+        reviews = list;
       }
       notifyListeners();
     });
 
     _txSub?.cancel();
     _txSub = _db.child('transactions').onValue.listen((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>?;
-      if (data == null) {
+      final data = event.snapshot.value;
+      if (data is! Map) {
         transactions = [];
       } else {
         transactions = data.entries.map((e) {
           final m = Map<dynamic, dynamic>.from(e.value);
           return PaymentTx(
-            id: e.key,
-            jobTitle: m['jobTitle'] ?? '',
+            id: e.key.toString(),
+            jobTitle: (m['jobTitle'] ?? '').toString(),
             jobFee: (m['jobFee'] ?? 0).toDouble(),
             serviceFee: (m['serviceFee'] ?? 0).toDouble(),
             commission: (m['commission'] ?? 0).toDouble(),
             workerAmount: (m['workerAmount'] ?? 0).toDouble(),
-            method: m['method'] ?? 'GCash',
-            status: m['status'] ?? 'Held',
+            method: (m['method'] ?? 'GCash').toString(),
+            status: (m['status'] ?? 'Held').toString(),
           );
         }).toList();
       }
@@ -137,131 +199,199 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
+  Future<void> refreshJobs() async {
+    final snap = await _db.child('jobs').get();
+    jobs = _parseJobs(snap.value);
+    notifyListeners();
+  }
+
   Future<String?> login(String email, String password) async {
+    if (email.trim().isEmpty || password.isEmpty) {
+      return 'Please enter both your email and password.';
+    }
     try {
-      final cred = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final uid = cred.user!.uid;
-      final snap = await _db.child('users/$uid').get();
-      if (!snap.exists) return 'User profile not found in database.';
-
-      final m = Map<dynamic, dynamic>.from(snap.value as Map);
-      if (m['status'] == 'Suspended') {
-        await _auth.signOut();
-        return 'Your account has been suspended.'; // WB-ADMIN001
-      }
-
-      currentUser = KapwaUser(
-        id: uid,
-        name: m['name'] ?? '',
-        initials: m['initials'] ?? 'U',
-        email: m['email'] ?? email,
-        role: m['role'] ?? 'worker',
-        address: m['address'] ?? '',
-        rating: (m['rating'] ?? 4.8).toDouble(),
-        completedJobs: m['completedJobs'] ?? 0,
-        status: m['status'] ?? 'Active',
-      );
-      _startListeners();
-      notifyListeners();
-      return null;
+      final cred = await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      return await _loadUserProfile(cred.user!.uid, email.trim());
     } on FirebaseAuthException catch (e) {
-      return e.message ?? 'Login failed.';
+      return FriendlyErrors.fromAuth(e);
+    } catch (e) {
+      return FriendlyErrors.fromException(e, fallback: 'Unable to log in right now. Please try again.');
     }
   }
 
-  Future<String?> signInWithGoogle() async {
-  try {
-    UserCredential cred;
-    if (kIsWeb) {
-      cred = await _auth.signInWithPopup(GoogleAuthProvider());
-    } else {
-      final googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) return 'Google sign-in canceled.';
-      final googleAuth = await googleUser.authentication;
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-      cred = await _auth.signInWithCredential(credential);
-    }
-
-    final user = cred.user;
-    if (user == null) return 'Google sign-in failed.';
-    final uid = user.uid;
-
+  Future<String?> _loadUserProfile(String uid, String fallbackEmail) async {
     final snap = await _db.child('users/$uid').get();
     if (!snap.exists) {
-      final name = user.displayName ?? 'Kapwa User';
-      final initials = name.isNotEmpty ? name[0].toUpperCase() : 'K';
-      await _db.child('users/$uid').set({
+      return 'We could not find your account details. Please create an account first.';
+    }
+    final m = Map<dynamic, dynamic>.from(snap.value as Map);
+    if (m['status'] == 'Suspended') {
+      await _auth.signOut();
+      return 'Your account is currently suspended. Please contact support for help.';
+    }
+    currentUser = _userFromMap(uid, m, fallbackEmail: fallbackEmail);
+    _startListeners();
+    await refreshJobs();
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> signInWithGoogle() async {
+    try {
+      UserCredential cred;
+      if (kIsWeb) {
+        final googleProvider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
+        cred = await _auth.signInWithPopup(googleProvider);
+      } else {
+        final googleSignIn = GoogleSignIn();
+        try {
+          await googleSignIn.signOut();
+        } catch (_) {}
+        final googleUser = await googleSignIn.signIn();
+        if (googleUser == null) return 'CANCELED';
+        final googleAuth = await googleUser.authentication;
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+        cred = await _auth.signInWithCredential(credential);
+      }
+
+      final user = cred.user;
+      if (user == null) return 'Could not sign in with Google. Please try again.';
+
+      final snap = await _db.child('users/${user.uid}').get();
+      if (!snap.exists) {
+        _pendingGoogleUser = user;
+        return 'NEW_GOOGLE_USER';
+      }
+      final m = Map<dynamic, dynamic>.from(snap.value as Map);
+      if (m['roleChosen'] != true && m['role'] != 'admin') {
+        _pendingGoogleUser = user;
+        return 'NEW_GOOGLE_USER';
+      }
+      return await _loadUserProfile(user.uid, user.email ?? '');
+    } on FirebaseAuthException catch (e) {
+      return FriendlyErrors.fromAuth(e);
+    } catch (e) {
+      debugPrint('Google sign-in error: $e');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'Could not sign in with Google right now. Please try again.',
+      );
+    }
+  }
+
+  Future<void> completeGoogleRegistration(String role) async {
+    final user = _pendingGoogleUser;
+    if (user == null) return;
+    final name = user.displayName ?? 'Kapwa User';
+    final initials = _makeInitials(name);
+
+    final ref = _db.child('users/${user.uid}');
+    final snap = await ref.get();
+    if (snap.exists) {
+      await ref.update({'role': role, 'roleChosen': true});
+    } else {
+      await ref.set({
         'name': name,
         'initials': initials,
         'email': user.email ?? '',
-        'role': 'worker',
+        'role': role,
+        'roleChosen': true,
         'address': 'Davao City',
         'rating': 5.0,
         'completedJobs': 0,
         'isVerified': true,
         'status': 'Active',
       });
-      currentUser = KapwaUser(
-        id: uid,
-        name: name,
-        initials: initials,
-        email: user.email ?? '',
-        role: 'worker',
-        address: 'Davao City',
-      );
-    } else {
-      final m = Map<dynamic, dynamic>.from(snap.value as Map);
-      if (m['status'] == 'Suspended') {
-        await _auth.signOut();
-        return 'Your account has been suspended.';
-      }
-      currentUser = KapwaUser(
-        id: uid,
-        name: m['name'] ?? '',
-        initials: m['initials'] ?? 'U',
-        email: m['email'] ?? '',
-        role: m['role'] ?? 'worker',
-        address: m['address'] ?? '',
-        rating: (m['rating'] ?? 4.8).toDouble(),
-        completedJobs: m['completedJobs'] ?? 0,
-        status: m['status'] ?? 'Active',
-      );
     }
 
-    _startListeners();
-    notifyListeners();
-    return null;
-  } catch (e) {
-    return 'Google sign-in error: $e';
+    _pendingGoogleUser = null;
+    await _loadUserProfile(user.uid, user.email ?? '');
   }
-}
 
-  Future<String?> register(
-    String name,
-    String email,
-    String password,
-    String role,
-    String address,
-  ) async {
+  String _makeInitials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'K';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  Future<String?> updateProfile({
+    required String name,
+    required String address,
+    required String phone,
+    required String bio,
+    bool hasBusiness = false,
+    String businessName = '',
+    String businessServices = '',
+    String businessHours = '',
+    String businessExperience = '',
+    XFile? newPhoto,
+  }) async {
+    final u = currentUser;
+    if (u == null) return 'Please log in again to save your changes.';
+
     try {
-      final cred = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
+      String? photoUrl = u.photoUrl;
+      if (newPhoto != null) {
+        final uploaded = await _cloudinary.uploadXFile(newPhoto);
+        if (uploaded == null) {
+          return 'We could not upload your photo right now. Please try another image or try again later.';
+        }
+        photoUrl = uploaded;
+      }
+
+      final initials = _makeInitials(name);
+      await _db.child('users/${u.id}').update({
+        'name': name.trim(),
+        'initials': initials,
+        'address': address.trim(),
+        'phone': phone.trim(),
+        'bio': bio.trim(),
+        'photoUrl': photoUrl ?? '',
+        'hasBusiness': hasBusiness,
+        'businessName': hasBusiness ? businessName.trim() : '',
+        'businessServices': hasBusiness ? businessServices.trim() : '',
+        'businessHours': hasBusiness ? businessHours.trim() : '',
+        'businessExperience': hasBusiness ? businessExperience.trim() : '',
+      });
+
+      u.name = name.trim();
+      u.initials = initials;
+      u.address = address.trim();
+      u.phone = phone.trim();
+      u.bio = bio.trim();
+      u.photoUrl = photoUrl;
+      u.hasBusiness = hasBusiness;
+      u.businessName = hasBusiness ? businessName.trim() : '';
+      u.businessServices = hasBusiness ? businessServices.trim() : '';
+      u.businessHours = hasBusiness ? businessHours.trim() : '';
+      u.businessExperience = hasBusiness ? businessExperience.trim() : '';
+      notifyListeners();
+      return null;
+    } catch (e) {
+      debugPrint('Profile update error: $e');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'We could not save your profile changes right now. Please try again.',
       );
+    }
+  }
+
+  Future<String?> register(String name, String email, String password, String role, String address) async {
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
       final uid = cred.user!.uid;
-      final initials = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+      final initials = _makeInitials(name);
 
       await _db.child('users/$uid').set({
         'name': name.trim(),
         'initials': initials,
         'email': email.trim(),
         'role': role,
+        'roleChosen': true,
         'address': address,
         'rating': 5.0,
         'completedJobs': 0,
@@ -269,44 +399,151 @@ class AppProvider extends ChangeNotifier {
         'status': 'Active',
       });
 
-      currentUser = KapwaUser(
-        id: uid,
-        name: name.trim(),
-        initials: initials,
-        email: email.trim(),
-        role: role,
-        address: address,
-      );
-      _startListeners();
-      notifyListeners();
+      return await _loadUserProfile(uid, email.trim());
+    } on FirebaseAuthException catch (e) {
+      return FriendlyErrors.fromAuth(e);
+    } catch (e) {
+      return FriendlyErrors.fromException(e, fallback: 'Could not create your account right now. Please try again.');
+    }
+  }
+
+  Future<String?> resetPassword(String email) async {
+    if (email.trim().isEmpty) return 'Please enter your email address first.';
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message ?? 'Registration failed.';
+      return FriendlyErrors.fromAuth(e);
+    } catch (e) {
+      return FriendlyErrors.fromException(e, fallback: 'Unable to send the reset email right now.');
     }
   }
 
   Future<void> logout() async {
     await _jobsSub?.cancel();
     await _usersSub?.cancel();
-    await _chatSub?.cancel();
+    await _reviewsSub?.cancel();
     await _txSub?.cancel();
+    try {
+      if (!kIsWeb) await GoogleSignIn().signOut();
+    } catch (_) {}
     await _auth.signOut();
     currentUser = null;
     notifyListeners();
   }
 
-  List<JobPost> get filteredJobs {
+  List<String> get availableLocations {
+    final set = <String>{'All Locations'};
+    if ((currentUser?.address ?? '').isNotEmpty) {
+      set.add('Near Me (${currentUser!.address.split(',').last.trim()})');
+    }
+    for (final j in jobs) {
+      if (j.status == 'Open' && j.location.trim().isNotEmpty) {
+        set.add(j.location.trim());
+      }
+    }
+    return set.toList();
+  }
+
+  List<JobPost> get workerOpenJobs {
+    final list = jobs.where((job) {
+      if (job.status != 'Open') return false;
+      if (showSavedOnly && !savedJobIds.contains(job.id)) return false;
+      final matchesCat = selectedCategory == 'All' || job.category == selectedCategory;
+      final q = searchQuery.toLowerCase();
+      final matchesQuery = q.isEmpty ||
+          job.title.toLowerCase().contains(q) ||
+          job.description.toLowerCase().contains(q) ||
+          job.location.toLowerCase().contains(q) ||
+          job.category.toLowerCase().contains(q);
+
+      bool matchesLoc = true;
+      if (locationFilter.startsWith('Near Me (')) {
+        final city = (currentUser?.address ?? '').split(',').last.trim().toLowerCase();
+        matchesLoc = city.isEmpty || job.location.toLowerCase().contains(city);
+      } else if (locationFilter != 'All Locations') {
+        matchesLoc = job.location.toLowerCase().contains(locationFilter.toLowerCase());
+      }
+      return matchesCat && matchesQuery && matchesLoc;
+    }).toList();
+
+    if (sortBy == 'Highest Pay') {
+      list.sort((a, b) => b.budget.compareTo(a.budget));
+    } else if (sortBy == 'Lowest Pay') {
+      list.sort((a, b) => a.budget.compareTo(b.budget));
+    } else {
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+    return list;
+  }
+
+  List<JobPost> get workerMyJobs {
+    final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
     return jobs.where((job) {
       if (job.status == 'Removed') return false;
-      final matchesCat = selectedCategory == 'All' || job.category == selectedCategory;
-      final matchesQuery = job.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
-          job.location.toLowerCase().contains(searchQuery.toLowerCase());
-      return matchesCat && matchesQuery;
+      return job.assignedWorkerId == uid || job.applicants.any((a) => a.workerId == uid);
     }).toList();
+  }
+
+  List<JobPost> get clientMyJobs {
+    final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
+    return jobs.where((job) => job.customerId == uid && job.status != 'Removed').toList();
+  }
+
+  List<JobPost> get chatJobs {
+    final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
+    return jobs.where((job) {
+      if (job.status == 'Removed') return false;
+      if (currentUser?.role == 'customer') {
+        return job.customerId == uid && job.assignedWorkerId != null;
+      }
+      return job.assignedWorkerId == uid || job.applicants.any((a) => a.workerId == uid);
+    }).toList();
+  }
+
+  KapwaUser? findUserById(String uid) {
+    final matches = users.where((u) => u.id == uid).toList();
+    return matches.isNotEmpty ? matches.first : null;
+  }
+
+  List<ReviewItem> reviewsForUser(String uid) => reviews.where((r) => r.toUserId == uid).toList();
+
+  List<JobPost> jobHistoryForWorker(String uid) =>
+      jobs.where((j) => j.assignedWorkerId == uid && j.status != 'Removed').toList();
+
+  double workerTotalEarnings(String uid) {
+    return jobHistoryForWorker(uid)
+        .where((j) => j.status == 'Completed')
+        .fold(0.0, (sum, j) => sum + (j.budget * (1 - commissionRate)));
+  }
+
+  Map<String, int> usualJobCategoriesForClient(String clientId) {
+    final counts = <String, int>{};
+    for (final j in jobs) {
+      if (j.customerId == clientId && j.status != 'Removed') {
+        counts[j.category] = (counts[j.category] ?? 0) + 1;
+      }
+    }
+    return counts;
   }
 
   void setCategory(String category) {
     selectedCategory = selectedCategory == category ? 'All' : category;
+    notifyListeners();
+  }
+
+  void setLocationFilter(String loc) {
+    locationFilter = loc;
+    notifyListeners();
+  }
+
+  void setSortBy(String sort) {
+    sortBy = sort;
+    notifyListeners();
+  }
+
+  void toggleShowSavedOnly() {
+    showSavedOnly = !showSavedOnly;
     notifyListeners();
   }
 
@@ -315,17 +552,12 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setOfflineMode(bool value) {
-    simulateOffline = value;
-    notifyListeners();
-  }
-
   void toggleSaveJob(String jobId) {
     savedJobIds.contains(jobId) ? savedJobIds.remove(jobId) : savedJobIds.add(jobId);
     notifyListeners();
   }
 
-  Future<void> addJob({
+  Future<String?> addJob({
     required String title,
     required String category,
     required String description,
@@ -334,95 +566,180 @@ class AppProvider extends ChangeNotifier {
     required double budget,
     String? photoPath,
   }) async {
-    String? uploadedUrl;
-    if (photoPath != null && photoPath.isNotEmpty) {
-      uploadedUrl = await _cloudinary.uploadPhoto(File(photoPath));
-    }
+    try {
+      String? uploadedUrl;
+      if (photoPath != null && photoPath.isNotEmpty) {
+        try {
+          uploadedUrl = await _cloudinary.uploadPhoto(File(photoPath));
+        } catch (e) {
+          debugPrint('Cloudinary skipped/failed: $e');
+        }
+      }
 
-    await _db.child('jobs').push().set({
-      'customer_id': currentUser?.id ?? '',
-      'posterName': currentUser?.name ?? 'User',
-      'posterInitials': currentUser?.initials ?? 'U',
-      'posterRating': currentUser?.rating ?? 4.8,
-      'posterCompletedJobs': currentUser?.completedJobs ?? 0,
-      'title': title,
-      'category': category,
-      'description': description,
-      'location': location,
-      'distance': '1.0 km',
-      'schedule': schedule,
-      'duration': '2 hrs',
-      'budget': budget,
-      'photoUrl': uploadedUrl ?? '',
-      'status': 'Open',
-      'createdAt': ServerValue.timestamp,
+      final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final newRef = _db.child('jobs').push();
+      await newRef.set({
+        'customer_id': uid,
+        'posterName': currentUser?.name ?? 'Client',
+        'posterInitials': currentUser?.initials ?? 'C',
+        'posterRating': currentUser?.rating ?? 5.0,
+        'posterCompletedJobs': currentUser?.completedJobs ?? 0,
+        'title': title,
+        'category': category,
+        'description': description,
+        'location': location,
+        'distance': '1.0 km',
+        'schedule': schedule,
+        'duration': '2 hrs',
+        'budget': budget,
+        'photoUrl': uploadedUrl ?? '',
+        'status': 'Open',
+        'createdAt': now,
+      });
+
+      await refreshJobs();
+      return null;
+    } catch (e) {
+      debugPrint('Add job error: $e');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'We could not post your job right now. Please try again.',
+      );
+    }
+  }
+
+  Future<void> applyToJob(JobPost job) async {
+    final u = currentUser;
+    if (u == null) return;
+    await _db.child('jobs/${job.id}/applicants/${u.id}').set({
+      'workerName': u.name,
+      'initials': u.initials,
+      'rating': u.rating,
+      'completedJobs': u.completedJobs,
     });
+    await refreshJobs();
   }
 
-  void applyToJob(JobPost job) {
-    final initials = currentUser?.initials ?? 'W';
-    if (!job.applicants.contains(initials)) {
-      final updated = [...job.applicants, initials];
-      _db.child('jobs/${job.id}/applicants').set(updated);
-    }
-  }
-
-  void bookWorker(JobPost job, String workerName) {
-    _db.child('jobs/${job.id}').update({
+  Future<void> bookWorker(JobPost job, JobApplicant applicant) async {
+    await _db.child('jobs/${job.id}').update({
       'status': 'Accepted',
-      'assignedWorkerId': 'worker',
-      'assignedWorkerName': workerName,
+      'assignedWorkerId': applicant.workerId,
+      'assignedWorkerName': applicant.workerName,
     });
+    await refreshJobs();
   }
 
-  bool sendMessage(String text) {
+  Stream<DatabaseEvent> jobChatStream(String jobId) {
+    return _db.child('chats/$jobId').orderByChild('ts').onValue;
+  }
+
+  Future<bool> sendJobMessage(String jobId, String text) async {
     if (simulateOffline) return false;
-    _db.child('chats/general').push().set({
-      'senderId': currentUser?.id ?? '',
-      'senderName': currentUser?.name ?? 'User',
-      'text': text,
-      'time': 'Now',
-      'ts': ServerValue.timestamp,
-    });
-    return true;
+    try {
+      final now = TimeOfDay.now();
+      final timeStr = '${now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod}:${now.minute.toString().padLeft(2, '0')} ${now.period == DayPeriod.am ? 'AM' : 'PM'}';
+      await _db.child('chats/$jobId').push().set({
+        'senderId': currentUser?.id ?? '',
+        'senderName': currentUser?.name ?? 'User',
+        'text': text,
+        'time': timeStr,
+        'ts': ServerValue.timestamp,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> holdPayment(JobPost job, String method) async {
     if (simulateOffline) return false;
-    final txRef = _db.child('transactions/${job.id}');
-    final snap = await txRef.get();
-    if (snap.exists) return false; // Prevents duplicate payment (NF-005)
+    try {
+      final txRef = _db.child('transactions/${job.id}');
+      final snap = await txRef.get();
+      if (snap.exists) return false;
 
-    final commission = job.budget * commissionRate;
-    await txRef.set({
+      final commission = job.budget * commissionRate;
+      await txRef.set({
+        'jobTitle': job.title,
+        'jobFee': job.budget,
+        'serviceFee': serviceFee,
+        'commission': commission,
+        'workerAmount': job.budget - commission,
+        'method': method,
+        'status': 'Held',
+      });
+      await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
+      await refreshJobs();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markJobDone(JobPost job) async {
+    await _db.child('jobs/${job.id}').update({'status': 'Awaiting Confirmation'});
+    await refreshJobs();
+  }
+
+  Future<void> confirmCompletion(JobPost job) async {
+    await _db.child('jobs/${job.id}').update({'status': 'Completed'});
+    await _db.child('transactions/${job.id}').update({'status': 'Released'});
+    await refreshJobs();
+  }
+
+  Future<void> submitReview({
+    required JobPost job,
+    required int stars,
+    required List<String> tags,
+    required String comment,
+  }) async {
+    final isCustomer = currentUser?.role == 'customer';
+    final targetUserId = isCustomer ? job.assignedWorkerId : job.customerId;
+    if (targetUserId == null || targetUserId.isEmpty) return;
+
+    await _db.child('reviews/${job.id}_${currentUser!.id}').set({
+      'fromUserId': currentUser!.id,
+      'fromUserName': currentUser!.name,
+      'toUserId': targetUserId,
       'jobTitle': job.title,
-      'jobFee': job.budget,
-      'serviceFee': serviceFee,
-      'commission': commission,
-      'workerAmount': job.budget - commission,
-      'method': method,
-      'status': 'Held',
+      'stars': stars,
+      'tags': tags,
+      'comment': comment,
+      'ts': DateTime.now().millisecondsSinceEpoch,
     });
-    await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
-    return true;
+
+    await _db.child('jobs/${job.id}').update({
+      isCustomer ? 'customerRated' : 'workerRated': true,
+    });
+
+    final userSnap = await _db.child('users/$targetUserId').get();
+    if (userSnap.exists) {
+      final m = Map<dynamic, dynamic>.from(userSnap.value as Map);
+      final oldRating = (m['rating'] ?? 5.0).toDouble();
+      final count = (m['completedJobs'] ?? 0) is int ? m['completedJobs'] as int : 0;
+      final newCount = count + 1;
+      final newRating = ((oldRating * count) + stars) / newCount;
+      await _db.child('users/$targetUserId').update({
+        'rating': double.parse(newRating.toStringAsFixed(1)),
+        'completedJobs': newCount,
+      });
+    }
+    await refreshJobs();
   }
 
-  void markJobDone(JobPost job) {
-    _db.child('jobs/${job.id}').update({'status': 'Awaiting Confirmation'});
-  }
-
-  void confirmCompletion(JobPost job) {
-    _db.child('jobs/${job.id}').update({'status': 'Completed'});
-    _db.child('transactions/${job.id}').update({'status': 'Released'});
-  }
-
-  void toggleSuspendUser(KapwaUser user) {
+  Future<void> toggleSuspendUser(KapwaUser user) async {
     final nextStatus = user.status == 'Active' ? 'Suspended' : 'Active';
-    _db.child('users/${user.id}').update({'status': nextStatus});
+    await _db.child('users/${user.id}').update({'status': nextStatus});
   }
 
-  void removeJob(JobPost job) {
-    _db.child('jobs/${job.id}').update({'status': 'Removed'});
+  Future<void> toggleVerifyUser(KapwaUser user) async {
+    await _db.child('users/${user.id}').update({'isVerified': !user.isVerified});
+  }
+
+  Future<void> removeJob(JobPost job) async {
+    await _db.child('jobs/${job.id}').update({'status': 'Removed'});
+    await refreshJobs();
   }
 
   double get totalPlatformIncome =>
