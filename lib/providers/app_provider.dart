@@ -16,6 +16,16 @@ import '../services/cloudinary_service.dart';
 class AppProvider extends ChangeNotifier {
   static const double serviceFee = 20.0;
   static const double commissionRate = 0.10;
+  // Live configurable Admin rates & escrow accounts (synced with Firebase)
+  double liveServiceFee = 20.0;
+  double liveCommissionRate = 0.10; // 10%
+  double liveTaxRate = 0.12; // 12% PH VAT
+  String adminGcash = '0917 123 4567';
+  String adminMaya = '0918 765 4321';
+
+  List<AdminPayout> adminPayouts = [];
+  StreamSubscription? _settingsSub;
+  StreamSubscription? _payoutsSub;
   static const String _dbUrl =
       'https://kapwaflutter-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -40,6 +50,8 @@ class AppProvider extends ChangeNotifier {
   List<JobPost> jobs = [];
   List<ReviewItem> reviews = [];
   List<PaymentTx> transactions = [];
+  List<String> categories = ['Cleaning', 'Repairs', 'Delivery', 'Tutoring'];
+  StreamSubscription? _categoriesSub;
 
   StreamSubscription? _jobsSub;
   StreamSubscription? _usersSub;
@@ -200,19 +212,70 @@ class AppProvider extends ChangeNotifier {
       } else {
         transactions = data.entries.map((e) {
           final m = Map<dynamic, dynamic>.from(e.value);
+          final jf = (m['jobFee'] ?? 0).toDouble();
+          final sf = (m['serviceFee'] ?? 0).toDouble();
+          final tx = (m['taxAmount'] ?? 0).toDouble();
           return PaymentTx(
             id: e.key.toString(),
             jobTitle: (m['jobTitle'] ?? '').toString(),
-            jobFee: (m['jobFee'] ?? 0).toDouble(),
-            serviceFee: (m['serviceFee'] ?? 0).toDouble(),
+            jobFee: jf,
+            serviceFee: sf,
             commission: (m['commission'] ?? 0).toDouble(),
+            taxAmount: tx,
+            totalPaid: (m['totalPaid'] ?? (jf + sf + tx)).toDouble(),
             workerAmount: (m['workerAmount'] ?? 0).toDouble(),
             method: (m['method'] ?? 'GCash').toString(),
             transactionRef: (m['transactionRef'] ?? '').toString(),
             proofUrl: m['proofUrl']?.toString(),
+            createdAt: (m['createdAt'] ?? 0) is int ? m['createdAt'] : 0,
+            disputeNote: (m['disputeNote'] ?? '').toString(),
             status: (m['status'] ?? 'Held').toString(),
           );
-        }).toList();
+        }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      }
+      notifyListeners();
+    });
+
+    _settingsSub?.cancel();
+    _settingsSub = _db.child('admin_settings').onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data is Map) {
+        liveServiceFee = (data['serviceFee'] ?? 20.0).toDouble();
+        liveCommissionRate = (data['commissionRate'] ?? 0.10).toDouble();
+        liveTaxRate = (data['taxRate'] ?? 0.12).toDouble();
+        adminGcash = (data['adminGcash'] ?? '0917 123 4567').toString();
+        adminMaya = (data['adminMaya'] ?? '0918 765 4321').toString();
+        notifyListeners();
+      }
+    });
+
+    _payoutsSub?.cancel();
+    _payoutsSub = _db.child('admin_payouts').onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data is! Map) {
+        adminPayouts = [];
+      } else {
+        adminPayouts = data.entries.map((e) {
+          final m = Map<dynamic, dynamic>.from(e.value);
+          return AdminPayout(
+            id: e.key.toString(),
+            amount: (m['amount'] ?? 0).toDouble(),
+            method: (m['method'] ?? 'GCash').toString(),
+            accountNumber: (m['accountNumber'] ?? '').toString(),
+            ts: (m['ts'] ?? 0) is int ? m['ts'] : 0,
+          );
+        }).toList()..sort((a, b) => b.ts.compareTo(a.ts));
+      }
+      notifyListeners();
+    });
+
+    _categoriesSub?.cancel();
+    _categoriesSub = _db.child('categories').onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data is Map && data.isNotEmpty) {
+        categories = data.values.map((e) => e.toString()).toList();
+      } else {
+        categories = ['Cleaning', 'Repairs', 'Delivery', 'Tutoring'];
       }
       notifyListeners();
     });
@@ -470,6 +533,9 @@ class AppProvider extends ChangeNotifier {
     await _usersSub?.cancel();
     await _reviewsSub?.cancel();
     await _txSub?.cancel();
+    await _categoriesSub?.cancel();
+    await _settingsSub?.cancel();
+    await _payoutsSub?.cancel();
     try {
       if (!kIsWeb) await GoogleSignIn().signOut();
     } catch (_) {}
@@ -551,7 +617,8 @@ class AppProvider extends ChangeNotifier {
     final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
     return jobs.where((job) {
       if (job.status == 'Open' || job.status == 'Removed') return false;
-      if (job.assignedWorkerId == null || job.assignedWorkerId!.isEmpty) return false;
+      if (job.assignedWorkerId == null || job.assignedWorkerId!.isEmpty)
+        return false;
       if (currentUser?.role == 'customer') {
         return job.customerId == uid;
       }
@@ -716,51 +783,57 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<String?> holdPayment(
-  JobPost job,
-  String method, {
-  required String transactionRef,
-  XFile? proofImage,
-}) async {
-  if (simulateOffline) {
-    return 'No internet connection. Please check your Wi-Fi or mobile data.';
-  }
-  try {
-    final txRef = _db.child('transactions/${job.id}');
-    final snap = await txRef.get();
-    if (snap.exists) {
-      return 'Payment has already been submitted for this job.';
+    JobPost job,
+    String method, {
+    required String transactionRef,
+    XFile? proofImage,
+  }) async {
+    if (simulateOffline) {
+      return 'No internet connection. Please check your Wi-Fi or mobile data.';
     }
-
-    String? proofUrl;
-    if (proofImage != null) {
-      proofUrl = await _cloudinary.uploadXFile(proofImage);
-      if (proofUrl == null) {
-        return 'Could not upload your payment screenshot right now. Please try again.';
+    try {
+      final txRef = _db.child('transactions/${job.id}');
+      final snap = await txRef.get();
+      if (snap.exists) {
+        return 'Payment has already been submitted for this job.';
       }
-    }
 
-    final commission = job.budget * commissionRate;
-    await txRef.set({
-      'jobTitle': job.title,
-      'jobFee': job.budget,
-      'serviceFee': serviceFee,
-      'commission': commission,
-      'workerAmount': job.budget - commission,
-      'method': method,
-      'transactionRef': transactionRef.trim(),
-      'proofUrl': proofUrl ?? '',
-      'status': 'Held',
-    });
-    await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
-    await refreshJobs();
-    return null;
-  } catch (e) {
-    return FriendlyErrors.fromException(
-      e,
-      fallback: 'Could not process your payment right now. Please try again.',
-    );
+      String? proofUrl;
+      if (proofImage != null) {
+        proofUrl = await _cloudinary.uploadXFile(proofImage);
+        if (proofUrl == null) {
+          return 'Could not upload your payment screenshot right now. Please try again.';
+        }
+      }
+
+      final commission = job.budget * liveCommissionRate;
+      final taxAmount = job.budget * liveTaxRate;
+      final totalPaid = job.budget + liveServiceFee + taxAmount;
+
+      await txRef.set({
+        'jobTitle': job.title,
+        'jobFee': job.budget,
+        'serviceFee': liveServiceFee,
+        'commission': commission,
+        'taxAmount': taxAmount,
+        'totalPaid': totalPaid,
+        'workerAmount': job.budget - commission,
+        'method': method,
+        'transactionRef': transactionRef.trim(),
+        'proofUrl': proofUrl ?? '',
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+        'status': 'Held',
+      });
+      await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
+      await refreshJobs();
+      return null;
+    } catch (e) {
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'Could not process your payment right now. Please try again.',
+      );
+    }
   }
-}
 
   Future<void> markJobDone(JobPost job) async {
     await _db.child('jobs/${job.id}').update({
@@ -828,11 +901,113 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> removeJob(JobPost job) async {
+  Future<void> removeJob(
+    JobPost job, {
+    String reason = 'Removed by admin for policy violation.',
+  }) async {
     await _db.child('jobs/${job.id}').update({'status': 'Removed'});
+    // Notify the job poster (BB-ADMIN003)
+    if (job.customerId.isNotEmpty) {
+      await _db.child('notifications/${job.customerId}').push().set({
+        'title': 'Job Post Removed',
+        'message': 'Your job "${job.title}" was removed. Reason: $reason',
+        'ts': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
     await refreshJobs();
   }
 
-  double get totalPlatformIncome =>
-      transactions.fold(0.0, (sum, t) => sum + t.serviceFee + t.commission);
+  Future<void> addCategory(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty ||
+        categories.any((c) => c.toLowerCase() == clean.toLowerCase()))
+      return;
+    final updated = [...categories, clean];
+    final map = {for (int i = 0; i < updated.length; i++) 'cat_$i': updated[i]};
+    await _db.child('categories').set(map);
+  }
+
+  Future<void> deleteCategory(String name) async {
+    final updated = categories.where((c) => c != name).toList();
+    if (updated.isEmpty) return;
+    final map = {for (int i = 0; i < updated.length; i++) 'cat_$i': updated[i]};
+    await _db.child('categories').set(map);
+  }
+
+  Future<void> updateTransactionStatus(
+    PaymentTx tx,
+    String newStatus, {
+    String disputeNote = '',
+  }) async {
+    await _db.child('transactions/${tx.id}').update({
+      'status': newStatus,
+      'disputeNote': disputeNote,
+    });
+    if (newStatus == 'Released') {
+      await _db.child('jobs/${tx.id}').update({'status': 'Completed'});
+    }
+  }
+
+  Future<void> updateAdminSettings({
+    required double serviceFeeAmount,
+    required double commissionPercent,
+    required double taxPercent,
+    required String gcash,
+    required String maya,
+  }) async {
+    await _db.child('admin_settings').set({
+      'serviceFee': serviceFeeAmount,
+      'commissionRate': commissionPercent / 100.0,
+      'taxRate': taxPercent / 100.0,
+      'adminGcash': gcash.trim(),
+      'adminMaya': maya.trim(),
+    });
+  }
+
+  Future<String?> withdrawAdminEarnings({
+    required double amount,
+    required String method,
+    required String accountNumber,
+  }) async {
+    if (amount <= 0) return 'Enter a valid amount.';
+    if (amount > availableAdminBalance) {
+      return 'Amount exceeds your available balance (₱${availableAdminBalance.toStringAsFixed(2)}).';
+    }
+    await _db.child('admin_payouts').push().set({
+      'amount': amount,
+      'method': method,
+      'accountNumber': accountNumber.trim(),
+      'ts': DateTime.now().millisecondsSinceEpoch,
+    });
+    return null;
+  }
+
+  // Revenue & Tax Calculations
+  double get totalServiceFees => transactions
+      .where((t) => t.status != 'Refunded')
+      .fold(0.0, (s, t) => s + t.serviceFee);
+  double get totalCommissions => transactions
+      .where((t) => t.status != 'Refunded')
+      .fold(0.0, (s, t) => s + t.commission);
+  double get totalTaxCollected => transactions
+      .where((t) => t.status != 'Refunded')
+      .fold(0.0, (s, t) => s + t.taxAmount);
+  double get totalPlatformIncome => totalServiceFees + totalCommissions;
+
+  double get heldEscrowTotal => transactions
+      .where((t) => t.status == 'Held' || t.status == 'Disputed')
+      .fold(0.0, (s, t) => s + t.totalPaid);
+
+  double get releasedAdminNetEarnings => transactions
+      .where((t) => t.status == 'Released')
+      .fold(0.0, (s, t) => s + t.serviceFee + t.commission);
+
+  double get releasedTaxReserve => transactions
+      .where((t) => t.status == 'Released')
+      .fold(0.0, (s, t) => s + t.taxAmount);
+
+  double get totalWithdrawn => adminPayouts.fold(0.0, (s, p) => s + p.amount);
+
+  double get availableAdminBalance =>
+      (releasedAdminNetEarnings - totalWithdrawn).clamp(0.0, double.infinity);
 }

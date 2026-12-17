@@ -138,11 +138,15 @@ class PaymentTx {
   final double jobFee;
   final double serviceFee;
   final double commission;
+  final double taxAmount;
+  final double totalPaid;
   final double workerAmount;
   final String method;
   final String transactionRef;
   final String? proofUrl;
-  String status;
+  final int createdAt;
+  String disputeNote;
+  String status; // Held, Released, Disputed, Refunded
 
   PaymentTx({
     required this.id,
@@ -150,10 +154,30 @@ class PaymentTx {
     required this.jobFee,
     required this.serviceFee,
     required this.commission,
+    this.taxAmount = 0.0,
+    this.totalPaid = 0.0,
     required this.workerAmount,
     required this.method,
     this.transactionRef = '',
     this.proofUrl,
+    this.createdAt = 0,
+    this.disputeNote = '',
     required this.status,
+  });
+}
+
+class AdminPayout {
+  final String id;
+  final double amount;
+  final String method;
+  final String accountNumber;
+  final int ts;
+
+  AdminPayout({
+    required this.id,
+    required this.amount,
+    required this.method,
+    required this.accountNumber,
+    required this.ts,
   });
 }

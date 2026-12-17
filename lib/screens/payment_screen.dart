@@ -43,7 +43,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
-    final total = widget.job.budget + AppProvider.serviceFee;
+    final serviceFee = app.liveServiceFee;
+    final taxPercent = (app.liveTaxRate * 100).toStringAsFixed(0);
+    final commPercent = (app.liveCommissionRate * 100).toStringAsFixed(0);
+    final taxAmount = widget.job.budget * app.liveTaxRate;
+    final total = widget.job.budget + serviceFee + taxAmount;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Payment')),
@@ -55,7 +59,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Job Summary Card
+                // Job Summary
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -89,17 +93,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Payment Methods (GCash & Maya only)
-                const Text('Pay with E-Wallet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                // E-Wallets (Live Admin Numbers)
+                const Text('Pay to Kapwa Escrow', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 10),
                 _walletOption(
                   title: 'GCash',
+                  subtitle: 'Account: ${app.adminGcash} (Kapwa Escrow)',
                   color: const Color(0xFF007DFE),
                   icon: Icons.account_balance_wallet_rounded,
                 ),
                 const SizedBox(height: 8),
                 _walletOption(
                   title: 'Maya',
+                  subtitle: 'Account: ${app.adminMaya} (Kapwa Escrow)',
                   color: const Color(0xFF1DB954),
                   icon: Icons.payments_rounded,
                 ),
@@ -123,7 +129,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Payment Proof Image Section
+                // Receipt Screenshot
                 const Text('Payment Receipt Screenshot *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const SizedBox(height: 8),
                 GestureDetector(
@@ -180,7 +186,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Breakdown Card
+                // Detailed Breakdown including Service Fee & Tax
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -190,18 +196,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                   child: Column(
                     children: [
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        const Text('Job fee', style: TextStyle(color: AppColors.mutedBrown)),
-                        Text('₱${widget.job.budget.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ]),
+                      _row('Job fee', '₱${widget.job.budget.toStringAsFixed(2)}'),
                       const SizedBox(height: 8),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        const Text('Service fee', style: TextStyle(color: AppColors.mutedBrown)),
-                        Text('₱${AppProvider.serviceFee.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ]),
+                      _row('Platform service fee', '₱${serviceFee.toStringAsFixed(2)}'),
+                      const SizedBox(height: 8),
+                      _row('Tax ($taxPercent% VAT)', '₱${taxAmount.toStringAsFixed(2)}'),
                       const Divider(color: AppColors.border, height: 22),
                       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        const Text('Total', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        const Text('Total to Pay', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         Text(
                           '₱${total.toStringAsFixed(2)}',
                           style: const TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.bold, fontSize: 18),
@@ -210,21 +212,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceTan.withAlpha(140),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.shield_outlined, color: AppColors.successOlive, size: 18),
-                      SizedBox(width: 10),
+                      const Icon(Icons.shield_outlined, color: AppColors.successOlive, size: 18),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Your payment is held safely and released only after you confirm the job is done.',
-                          style: TextStyle(color: AppColors.mutedBrown, fontSize: 12, height: 1.35),
+                          'Held safely in Kapwa Escrow. On completion, the worker receives the job fee minus $commPercent% platform commission.',
+                          style: const TextStyle(color: AppColors.mutedBrown, fontSize: 12, height: 1.35),
                         ),
                       ),
                     ],
@@ -297,8 +299,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         );
                       }
                     },
-                    child: Text('Submit Payment • ₱${total.toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: Text(
+                      'Submit Payment • ₱${total.toStringAsFixed(2)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
                   ),
                 ),
               ],
@@ -309,8 +313,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  Widget _row(String label, String val) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.mutedBrown)),
+        Text(val, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
   Widget _walletOption({
     required String title,
+    required String subtitle,
     required Color color,
     required IconData icon,
   }) {
@@ -339,6 +354,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(subtitle, style: const TextStyle(color: AppColors.mutedBrown, fontSize: 12)),
                 ],
               ),
             ),
