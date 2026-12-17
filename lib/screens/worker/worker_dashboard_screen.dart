@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../models/kapwa_models.dart';
-import '../providers/app_provider.dart';
-import '../widgets/kapwa_animations.dart';
-import 'home_jobs_screen.dart';
-import 'job_details_screen.dart';
+import '../../core/app_colors.dart';
+import '../../models/kapwa_models.dart';
+import '../../providers/app_provider.dart';
+import '../../widgets/kapwa_animations.dart';
+import '../shared/home_jobs_screen.dart';
+import '../shared/job_details_screen.dart';
 
 class WorkerDashboardScreen extends StatefulWidget {
   final VoidCallback onFindJobs;

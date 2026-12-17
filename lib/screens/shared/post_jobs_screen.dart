@@ -2,10 +2,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../core/error_messages.dart';
-import '../providers/app_provider.dart';
-import '../widgets/kapwa_animations.dart';
+import '../../core/app_colors.dart';
+import '../../core/error_messages.dart';
+import '../../providers/app_provider.dart';
+import '../../widgets/kapwa_animations.dart';
 
 class PostJobScreen extends StatefulWidget {
   final VoidCallback onPosted;

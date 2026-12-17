@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../core/error_messages.dart';
-import '../providers/app_provider.dart';
-import '../services/psgc_service.dart';
-import '../widgets/kapwa_animations.dart';
-import 'client_shell.dart';
-import 'worker_shell.dart';
+import '../../core/app_colors.dart';
+import '../../core/error_messages.dart';
+import '../../providers/app_provider.dart';
+import '../../services/psgc_service.dart';
+import '../../widgets/kapwa_animations.dart';
+import '../customer/client_shell.dart';
+import '../worker/worker_shell.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});

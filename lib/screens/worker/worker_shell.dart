@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../../core/app_colors.dart';
 import 'worker_dashboard_screen.dart';
-import 'home_jobs_screen.dart';
-import 'chat_screen.dart';
-import 'profile_screen.dart';
+import '../shared/home_jobs_screen.dart';
+import '../shared/chat_screen.dart';
+import '../shared/profile_screen.dart';
 
 class WorkerShell extends StatefulWidget {
   const WorkerShell({super.key});

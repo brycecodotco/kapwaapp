@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../providers/app_provider.dart';
-import '../widgets/kapwa_animations.dart';
+import '../../core/app_colors.dart';
+import '../../providers/app_provider.dart';
+import '../../widgets/kapwa_animations.dart';
 import 'edit_profile_screen.dart';
-import 'login_screen.dart';
+import '../auth/login_screen.dart';
 import 'user_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {

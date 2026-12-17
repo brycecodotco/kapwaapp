@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../models/kapwa_models.dart';
-import '../providers/app_provider.dart';
-import '../services/pdf_service.dart';
-import '../widgets/kapwa_animations.dart';
-import '../widgets/kapwa_logo.dart';
-import 'login_screen.dart';
-import 'user_profile_screen.dart';
+import '../../core/app_colors.dart';
+import '../../models/kapwa_models.dart';
+import '../../providers/app_provider.dart';
+import '../../services/pdf_service.dart';
+import '../../widgets/kapwa_animations.dart';
+import '../../widgets/kapwa_logo.dart';
+import '../auth/login_screen.dart';
+import '../shared/user_profile_screen.dart';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});

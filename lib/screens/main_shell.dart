@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
-import 'admin_screen.dart';
-import 'client_shell.dart';
-import 'worker_shell.dart';
+import 'admin/admin_screen.dart';
+import 'customer/client_shell.dart';
+import 'worker/worker_shell.dart';
 
 class MainShell extends StatelessWidget {
   const MainShell({super.key});

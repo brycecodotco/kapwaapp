@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../models/kapwa_models.dart';
-import '../providers/app_provider.dart';
-import '../widgets/kapwa_animations.dart';
+import '../../core/app_colors.dart';
+import '../../models/kapwa_models.dart';
+import '../../providers/app_provider.dart';
+import '../../widgets/kapwa_animations.dart';
 import 'home_jobs_screen.dart';
 import 'payment_screen.dart';
 import 'rating_screen.dart';

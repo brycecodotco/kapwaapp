@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
-import '../core/error_messages.dart';
-import '../providers/app_provider.dart';
-import '../widgets/google_logo.dart';
-import '../widgets/kapwa_animations.dart';
-import '../widgets/kapwa_logo.dart';
+import '../../core/app_colors.dart';
+import '../../core/error_messages.dart';
+import '../../providers/app_provider.dart';
+import '../../widgets/google_logo.dart';
+import '../../widgets/kapwa_animations.dart';
+import '../../widgets/kapwa_logo.dart';
 import 'register_screen.dart';
-import 'client_shell.dart';
-import 'worker_shell.dart';
-import 'admin_screen.dart';
+import '../customer/client_shell.dart';
+import '../worker/worker_shell.dart';
+import '../admin/admin_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

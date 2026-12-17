@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../../core/app_colors.dart';
 import 'client_jobs_screen.dart';
-import 'post_jobs_screen.dart';
-import 'chat_screen.dart';
-import 'profile_screen.dart';
+import '../shared/post_jobs_screen.dart';
+import '../shared/chat_screen.dart';
+import '../shared/profile_screen.dart';
 
 class ClientShell extends StatefulWidget {
   const ClientShell({super.key});
