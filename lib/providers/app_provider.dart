@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../core/error_messages.dart';
 import '../models/kapwa_models.dart';
 import '../services/cloudinary_service.dart';
@@ -14,7 +16,8 @@ import '../services/cloudinary_service.dart';
 class AppProvider extends ChangeNotifier {
   static const double serviceFee = 20.0;
   static const double commissionRate = 0.10;
-  static const String _dbUrl = 'https://kapwaflutter-default-rtdb.asia-southeast1.firebasedatabase.app';
+  static const String _dbUrl =
+      'https://kapwaflutter-default-rtdb.asia-southeast1.firebasedatabase.app';
 
   final _auth = FirebaseAuth.instance;
   late final DatabaseReference _db = FirebaseDatabase.instanceFor(
@@ -43,7 +46,11 @@ class AppProvider extends ChangeNotifier {
   StreamSubscription? _reviewsSub;
   StreamSubscription? _txSub;
 
-  KapwaUser _userFromMap(String id, Map<dynamic, dynamic> m, {String fallbackEmail = ''}) {
+  KapwaUser _userFromMap(
+    String id,
+    Map<dynamic, dynamic> m, {
+    String fallbackEmail = '',
+  }) {
     return KapwaUser(
       id: id,
       name: (m['name'] ?? '').toString(),
@@ -79,40 +86,48 @@ class AppProvider extends ChangeNotifier {
         if (rawApps is Map) {
           rawApps.forEach((k, v) {
             if (v is Map) {
-              appList.add(JobApplicant(
-                workerId: k.toString(),
-                workerName: (v['workerName'] ?? 'Worker').toString(),
-                initials: (v['initials'] ?? 'W').toString(),
-                rating: (v['rating'] ?? 5.0).toDouble(),
-                completedJobs: (v['completedJobs'] ?? 0) is int ? v['completedJobs'] : 0,
-              ));
+              appList.add(
+                JobApplicant(
+                  workerId: k.toString(),
+                  workerName: (v['workerName'] ?? 'Worker').toString(),
+                  initials: (v['initials'] ?? 'W').toString(),
+                  rating: (v['rating'] ?? 5.0).toDouble(),
+                  completedJobs: (v['completedJobs'] ?? 0) is int
+                      ? v['completedJobs']
+                      : 0,
+                ),
+              );
             }
           });
         }
-        parsed.add(JobPost(
-          id: key.toString(),
-          customerId: (m['customer_id'] ?? '').toString(),
-          posterName: (m['posterName'] ?? 'Client').toString(),
-          posterInitials: (m['posterInitials'] ?? 'C').toString(),
-          posterRating: (m['posterRating'] ?? 5.0).toDouble(),
-          posterCompletedJobs: (m['posterCompletedJobs'] ?? 0) is int ? m['posterCompletedJobs'] : 0,
-          title: (m['title'] ?? '').toString(),
-          category: (m['category'] ?? 'Cleaning').toString(),
-          description: (m['description'] ?? '').toString(),
-          location: (m['location'] ?? '').toString(),
-          distance: (m['distance'] ?? '1.2 km').toString(),
-          schedule: (m['schedule'] ?? '').toString(),
-          duration: (m['duration'] ?? '2 hrs').toString(),
-          budget: (m['budget'] ?? 0).toDouble(),
-          photoPath: m['photoUrl']?.toString(),
-          status: (m['status'] ?? 'Open').toString(),
-          applicants: appList,
-          assignedWorkerId: m['assignedWorkerId']?.toString(),
-          assignedWorkerName: m['assignedWorkerName']?.toString(),
-          customerRated: m['customerRated'] == true,
-          workerRated: m['workerRated'] == true,
-          createdAt: (m['createdAt'] ?? 0) is int ? m['createdAt'] : 0,
-        ));
+        parsed.add(
+          JobPost(
+            id: key.toString(),
+            customerId: (m['customer_id'] ?? '').toString(),
+            posterName: (m['posterName'] ?? 'Client').toString(),
+            posterInitials: (m['posterInitials'] ?? 'C').toString(),
+            posterRating: (m['posterRating'] ?? 5.0).toDouble(),
+            posterCompletedJobs: (m['posterCompletedJobs'] ?? 0) is int
+                ? m['posterCompletedJobs']
+                : 0,
+            title: (m['title'] ?? '').toString(),
+            category: (m['category'] ?? 'Cleaning').toString(),
+            description: (m['description'] ?? '').toString(),
+            location: (m['location'] ?? '').toString(),
+            distance: (m['distance'] ?? '1.2 km').toString(),
+            schedule: (m['schedule'] ?? '').toString(),
+            duration: (m['duration'] ?? '2 hrs').toString(),
+            budget: (m['budget'] ?? 0).toDouble(),
+            photoPath: m['photoUrl']?.toString(),
+            status: (m['status'] ?? 'Open').toString(),
+            applicants: appList,
+            assignedWorkerId: m['assignedWorkerId']?.toString(),
+            assignedWorkerName: m['assignedWorkerName']?.toString(),
+            customerRated: m['customerRated'] == true,
+            workerRated: m['workerRated'] == true,
+            createdAt: (m['createdAt'] ?? 0) is int ? m['createdAt'] : 0,
+          ),
+        );
       } catch (e) {
         debugPrint('Job parse skip: $e');
       }
@@ -156,17 +171,19 @@ class AppProvider extends ChangeNotifier {
         final list = <ReviewItem>[];
         data.forEach((k, v) {
           if (v is Map) {
-            list.add(ReviewItem(
-              id: k.toString(),
-              fromUserId: (v['fromUserId'] ?? '').toString(),
-              fromUserName: (v['fromUserName'] ?? 'Kapwa User').toString(),
-              toUserId: (v['toUserId'] ?? '').toString(),
-              jobTitle: (v['jobTitle'] ?? 'Small Job').toString(),
-              stars: (v['stars'] ?? 5) is int ? v['stars'] : 5,
-              tags: v['tags'] is List ? List<String>.from(v['tags']) : [],
-              comment: (v['comment'] ?? '').toString(),
-              ts: (v['ts'] ?? 0) is int ? v['ts'] : 0,
-            ));
+            list.add(
+              ReviewItem(
+                id: k.toString(),
+                fromUserId: (v['fromUserId'] ?? '').toString(),
+                fromUserName: (v['fromUserName'] ?? 'Kapwa User').toString(),
+                toUserId: (v['toUserId'] ?? '').toString(),
+                jobTitle: (v['jobTitle'] ?? 'Small Job').toString(),
+                stars: (v['stars'] ?? 5) is int ? v['stars'] : 5,
+                tags: v['tags'] is List ? List<String>.from(v['tags']) : [],
+                comment: (v['comment'] ?? '').toString(),
+                ts: (v['ts'] ?? 0) is int ? v['ts'] : 0,
+              ),
+            );
           }
         });
         list.sort((a, b) => b.ts.compareTo(a.ts));
@@ -191,6 +208,8 @@ class AppProvider extends ChangeNotifier {
             commission: (m['commission'] ?? 0).toDouble(),
             workerAmount: (m['workerAmount'] ?? 0).toDouble(),
             method: (m['method'] ?? 'GCash').toString(),
+            transactionRef: (m['transactionRef'] ?? '').toString(),
+            proofUrl: m['proofUrl']?.toString(),
             status: (m['status'] ?? 'Held').toString(),
           );
         }).toList();
@@ -210,12 +229,18 @@ class AppProvider extends ChangeNotifier {
       return 'Please enter both your email and password.';
     }
     try {
-      final cred = await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
       return await _loadUserProfile(cred.user!.uid, email.trim());
     } on FirebaseAuthException catch (e) {
       return FriendlyErrors.fromAuth(e);
     } catch (e) {
-      return FriendlyErrors.fromException(e, fallback: 'Unable to log in right now. Please try again.');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'Unable to log in right now. Please try again.',
+      );
     }
   }
 
@@ -240,7 +265,8 @@ class AppProvider extends ChangeNotifier {
     try {
       UserCredential cred;
       if (kIsWeb) {
-        final googleProvider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
+        final googleProvider = GoogleAuthProvider()
+          ..setCustomParameters({'prompt': 'select_account'});
         cred = await _auth.signInWithPopup(googleProvider);
       } else {
         final googleSignIn = GoogleSignIn();
@@ -258,7 +284,8 @@ class AppProvider extends ChangeNotifier {
       }
 
       final user = cred.user;
-      if (user == null) return 'Could not sign in with Google. Please try again.';
+      if (user == null)
+        return 'Could not sign in with Google. Please try again.';
 
       final snap = await _db.child('users/${user.uid}').get();
       if (!snap.exists) {
@@ -312,7 +339,11 @@ class AppProvider extends ChangeNotifier {
   }
 
   String _makeInitials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'K';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -380,9 +411,18 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?> register(String name, String email, String password, String role, String address) async {
+  Future<String?> register(
+    String name,
+    String email,
+    String password,
+    String role,
+    String address,
+  ) async {
     try {
-      final cred = await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
       final uid = cred.user!.uid;
       final initials = _makeInitials(name);
 
@@ -403,7 +443,10 @@ class AppProvider extends ChangeNotifier {
     } on FirebaseAuthException catch (e) {
       return FriendlyErrors.fromAuth(e);
     } catch (e) {
-      return FriendlyErrors.fromException(e, fallback: 'Could not create your account right now. Please try again.');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'Could not create your account right now. Please try again.',
+      );
     }
   }
 
@@ -415,7 +458,10 @@ class AppProvider extends ChangeNotifier {
     } on FirebaseAuthException catch (e) {
       return FriendlyErrors.fromAuth(e);
     } catch (e) {
-      return FriendlyErrors.fromException(e, fallback: 'Unable to send the reset email right now.');
+      return FriendlyErrors.fromException(
+        e,
+        fallback: 'Unable to send the reset email right now.',
+      );
     }
   }
 
@@ -449,9 +495,11 @@ class AppProvider extends ChangeNotifier {
     final list = jobs.where((job) {
       if (job.status != 'Open') return false;
       if (showSavedOnly && !savedJobIds.contains(job.id)) return false;
-      final matchesCat = selectedCategory == 'All' || job.category == selectedCategory;
+      final matchesCat =
+          selectedCategory == 'All' || job.category == selectedCategory;
       final q = searchQuery.toLowerCase();
-      final matchesQuery = q.isEmpty ||
+      final matchesQuery =
+          q.isEmpty ||
           job.title.toLowerCase().contains(q) ||
           job.description.toLowerCase().contains(q) ||
           job.location.toLowerCase().contains(q) ||
@@ -459,10 +507,16 @@ class AppProvider extends ChangeNotifier {
 
       bool matchesLoc = true;
       if (locationFilter.startsWith('Near Me (')) {
-        final city = (currentUser?.address ?? '').split(',').last.trim().toLowerCase();
+        final city = (currentUser?.address ?? '')
+            .split(',')
+            .last
+            .trim()
+            .toLowerCase();
         matchesLoc = city.isEmpty || job.location.toLowerCase().contains(city);
       } else if (locationFilter != 'All Locations') {
-        matchesLoc = job.location.toLowerCase().contains(locationFilter.toLowerCase());
+        matchesLoc = job.location.toLowerCase().contains(
+          locationFilter.toLowerCase(),
+        );
       }
       return matchesCat && matchesQuery && matchesLoc;
     }).toList();
@@ -481,23 +535,27 @@ class AppProvider extends ChangeNotifier {
     final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
     return jobs.where((job) {
       if (job.status == 'Removed') return false;
-      return job.assignedWorkerId == uid || job.applicants.any((a) => a.workerId == uid);
+      return job.assignedWorkerId == uid ||
+          job.applicants.any((a) => a.workerId == uid);
     }).toList();
   }
 
   List<JobPost> get clientMyJobs {
     final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
-    return jobs.where((job) => job.customerId == uid && job.status != 'Removed').toList();
+    return jobs
+        .where((job) => job.customerId == uid && job.status != 'Removed')
+        .toList();
   }
 
   List<JobPost> get chatJobs {
     final uid = currentUser?.id ?? _auth.currentUser?.uid ?? '';
     return jobs.where((job) {
-      if (job.status == 'Removed') return false;
+      if (job.status == 'Open' || job.status == 'Removed') return false;
+      if (job.assignedWorkerId == null || job.assignedWorkerId!.isEmpty) return false;
       if (currentUser?.role == 'customer') {
-        return job.customerId == uid && job.assignedWorkerId != null;
+        return job.customerId == uid;
       }
-      return job.assignedWorkerId == uid || job.applicants.any((a) => a.workerId == uid);
+      return job.assignedWorkerId == uid;
     }).toList();
   }
 
@@ -506,10 +564,12 @@ class AppProvider extends ChangeNotifier {
     return matches.isNotEmpty ? matches.first : null;
   }
 
-  List<ReviewItem> reviewsForUser(String uid) => reviews.where((r) => r.toUserId == uid).toList();
+  List<ReviewItem> reviewsForUser(String uid) =>
+      reviews.where((r) => r.toUserId == uid).toList();
 
-  List<JobPost> jobHistoryForWorker(String uid) =>
-      jobs.where((j) => j.assignedWorkerId == uid && j.status != 'Removed').toList();
+  List<JobPost> jobHistoryForWorker(String uid) => jobs
+      .where((j) => j.assignedWorkerId == uid && j.status != 'Removed')
+      .toList();
 
   double workerTotalEarnings(String uid) {
     return jobHistoryForWorker(uid)
@@ -553,7 +613,9 @@ class AppProvider extends ChangeNotifier {
   }
 
   void toggleSaveJob(String jobId) {
-    savedJobIds.contains(jobId) ? savedJobIds.remove(jobId) : savedJobIds.add(jobId);
+    savedJobIds.contains(jobId)
+        ? savedJobIds.remove(jobId)
+        : savedJobIds.add(jobId);
     notifyListeners();
   }
 
@@ -638,7 +700,8 @@ class AppProvider extends ChangeNotifier {
     if (simulateOffline) return false;
     try {
       final now = TimeOfDay.now();
-      final timeStr = '${now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod}:${now.minute.toString().padLeft(2, '0')} ${now.period == DayPeriod.am ? 'AM' : 'PM'}';
+      final timeStr =
+          '${now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod}:${now.minute.toString().padLeft(2, '0')} ${now.period == DayPeriod.am ? 'AM' : 'PM'}';
       await _db.child('chats/$jobId').push().set({
         'senderId': currentUser?.id ?? '',
         'senderName': currentUser?.name ?? 'User',
@@ -652,33 +715,57 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> holdPayment(JobPost job, String method) async {
-    if (simulateOffline) return false;
-    try {
-      final txRef = _db.child('transactions/${job.id}');
-      final snap = await txRef.get();
-      if (snap.exists) return false;
-
-      final commission = job.budget * commissionRate;
-      await txRef.set({
-        'jobTitle': job.title,
-        'jobFee': job.budget,
-        'serviceFee': serviceFee,
-        'commission': commission,
-        'workerAmount': job.budget - commission,
-        'method': method,
-        'status': 'Held',
-      });
-      await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
-      await refreshJobs();
-      return true;
-    } catch (_) {
-      return false;
-    }
+  Future<String?> holdPayment(
+  JobPost job,
+  String method, {
+  required String transactionRef,
+  XFile? proofImage,
+}) async {
+  if (simulateOffline) {
+    return 'No internet connection. Please check your Wi-Fi or mobile data.';
   }
+  try {
+    final txRef = _db.child('transactions/${job.id}');
+    final snap = await txRef.get();
+    if (snap.exists) {
+      return 'Payment has already been submitted for this job.';
+    }
+
+    String? proofUrl;
+    if (proofImage != null) {
+      proofUrl = await _cloudinary.uploadXFile(proofImage);
+      if (proofUrl == null) {
+        return 'Could not upload your payment screenshot right now. Please try again.';
+      }
+    }
+
+    final commission = job.budget * commissionRate;
+    await txRef.set({
+      'jobTitle': job.title,
+      'jobFee': job.budget,
+      'serviceFee': serviceFee,
+      'commission': commission,
+      'workerAmount': job.budget - commission,
+      'method': method,
+      'transactionRef': transactionRef.trim(),
+      'proofUrl': proofUrl ?? '',
+      'status': 'Held',
+    });
+    await _db.child('jobs/${job.id}').update({'status': 'In Progress'});
+    await refreshJobs();
+    return null;
+  } catch (e) {
+    return FriendlyErrors.fromException(
+      e,
+      fallback: 'Could not process your payment right now. Please try again.',
+    );
+  }
+}
 
   Future<void> markJobDone(JobPost job) async {
-    await _db.child('jobs/${job.id}').update({'status': 'Awaiting Confirmation'});
+    await _db.child('jobs/${job.id}').update({
+      'status': 'Awaiting Confirmation',
+    });
     await refreshJobs();
   }
 
@@ -717,7 +804,9 @@ class AppProvider extends ChangeNotifier {
     if (userSnap.exists) {
       final m = Map<dynamic, dynamic>.from(userSnap.value as Map);
       final oldRating = (m['rating'] ?? 5.0).toDouble();
-      final count = (m['completedJobs'] ?? 0) is int ? m['completedJobs'] as int : 0;
+      final count = (m['completedJobs'] ?? 0) is int
+          ? m['completedJobs'] as int
+          : 0;
       final newCount = count + 1;
       final newRating = ((oldRating * count) + stars) / newCount;
       await _db.child('users/$targetUserId').update({
@@ -734,7 +823,9 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> toggleVerifyUser(KapwaUser user) async {
-    await _db.child('users/${user.id}').update({'isVerified': !user.isVerified});
+    await _db.child('users/${user.id}').update({
+      'isVerified': !user.isVerified,
+    });
   }
 
   Future<void> removeJob(JobPost job) async {

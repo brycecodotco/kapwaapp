@@ -5,6 +5,7 @@ import '../core/error_messages.dart';
 import '../providers/app_provider.dart';
 import '../widgets/google_logo.dart';
 import '../widgets/kapwa_animations.dart';
+import '../widgets/kapwa_logo.dart';
 import 'register_screen.dart';
 import 'client_shell.dart';
 import 'worker_shell.dart';
@@ -85,8 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
         message: 'Connecting to Google...',
       );
       if (!mounted) return;
-
-      if (res == 'CANCELED') return; // User simply closed the picker
+      if (res == 'CANCELED') return;
 
       if (res == 'NEW_GOOGLE_USER') {
         final chosenRole = await showDialog<String>(
@@ -94,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Text('Welcome to Kapwa!'),
             content: const Text('How would you like to use Kapwa?'),
             actions: [
@@ -138,142 +139,140 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: AnimatedEntrance(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryBrown,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(color: AppColors.primaryBrown.withAlpha(70), blurRadius: 12, offset: const Offset(0, 4)),
-                    ],
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: AnimatedEntrance(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const KapwaLogo(size: 62),
+                  const SizedBox(height: 22),
+                  const Text('Welcome back', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Log in to find trusted help or earn from small jobs nearby.',
+                    style: TextStyle(color: AppColors.mutedBrown, fontSize: 14),
                   ),
-                  alignment: Alignment.center,
-                  child: const Text('K', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: AppColors.surface)),
-                ),
-                const SizedBox(height: 22),
-                const Text('Welcome back', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                const Text('Log in to find or post small jobs in your community.', style: TextStyle(color: AppColors.mutedBrown)),
-                const SizedBox(height: 28),
-                const Text('Email', style: TextStyle(color: AppColors.mutedBrown, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.mail_outline), hintText: 'you@email.com'),
-                ),
-                const SizedBox(height: 16),
-                const Text('Password', style: TextStyle(color: AppColors.mutedBrown, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _passCtrl,
-                  obscureText: _obscure,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () async {
-                      try {
-                        final err = await KapwaLoader.run(
-                          context,
-                          () => context.read<AppProvider>().resetPassword(_emailCtrl.text),
-                          message: 'Sending reset link...',
-                        );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(err ?? 'Password reset link sent! Please check your email.')),
-                        );
-                      } catch (e) {
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(FriendlyErrors.fromException(e))),
-                        );
-                      }
-                    },
-                    child: const Text('Forgot password?', style: TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-                if (_errorText != null)
+                  const SizedBox(height: 26),
                   Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColors.errorBrick.withAlpha(28),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.errorBrick.withAlpha(90)),
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info_outline, color: AppColors.errorBrick, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(_errorText!, style: const TextStyle(color: AppColors.errorBrick, fontSize: 13))),
+                        const Text('Email', style: TextStyle(color: AppColors.mutedBrown, fontWeight: FontWeight.w600, fontSize: 13)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(prefixIcon: Icon(Icons.mail_outline), hintText: 'you@email.com'),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text('Password', style: TextStyle(color: AppColors.mutedBrown, fontWeight: FontWeight.w600, fontSize: 13)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _passCtrl,
+                          obscureText: _obscure,
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            hintText: 'Enter your password',
+                            suffixIcon: IconButton(
+                              icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () async {
+                              try {
+                                final err = await KapwaLoader.run(
+                                  context,
+                                  () => context.read<AppProvider>().resetPassword(_emailCtrl.text),
+                                  message: 'Sending reset link...',
+                                );
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(err ?? 'Password reset link sent! Please check your email.')),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(FriendlyErrors.fromException(e))),
+                                );
+                              }
+                            },
+                            child: const Text('Forgot password?', style: TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                        if (_errorText != null)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorBrick.withAlpha(24),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.errorBrick.withAlpha(80)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.info_outline, color: AppColors.errorBrick, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(_errorText!, style: const TextStyle(color: AppColors.errorBrick, fontSize: 13))),
+                              ],
+                            ),
+                          ),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryBrown, foregroundColor: Colors.white),
+                            onPressed: _handleLogin,
+                            child: const Text('Log in', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBrown,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    onPressed: _handleLogin,
-                    child: const Text('Log in', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 18),
+                  const Row(
+                    children: [
+                      Expanded(child: Divider(color: AppColors.border)),
+                      Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: AppColors.mutedBrown))),
+                      Expanded(child: Divider(color: AppColors.border)),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Row(
-                  children: [
-                    Expanded(child: Divider(color: AppColors.border)),
-                    Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: AppColors.mutedBrown))),
-                    Expanded(child: Divider(color: AppColors.border)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.surface,
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(backgroundColor: AppColors.surface),
+                      icon: const GoogleLogoIcon(size: 20),
+                      label: const Text('Continue with Google', style: TextStyle(color: AppColors.cocoaText, fontWeight: FontWeight.w600)),
+                      onPressed: _handleGoogleLogin,
                     ),
-                    icon: const GoogleLogoIcon(size: 20),
-                    label: const Text('Continue with Google', style: TextStyle(color: AppColors.cocoaText, fontWeight: FontWeight.w600)),
-                    onPressed: _handleGoogleLogin,
                   ),
-                ),
-                const SizedBox(height: 28),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text('New to Kapwa? ', style: TextStyle(color: AppColors.mutedBrown)),
-                    GestureDetector(
-                      onTap: () => Navigator.push(context, kapwaRoute(const RegisterScreen())),
-                      child: const Text('Create account', style: TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('New to Kapwa? ', style: TextStyle(color: AppColors.mutedBrown)),
+                      GestureDetector(
+                        onTap: () => Navigator.push(context, kapwaRoute(const RegisterScreen())),
+                        child: const Text('Create account', style: TextStyle(color: AppColors.primaryBrown, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

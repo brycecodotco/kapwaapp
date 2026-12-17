@@ -18,7 +18,7 @@ class _ClientShellState extends State<ClientShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const ClientJobsScreen(),
+      ClientJobsScreen(),
       PostJobScreen(onPosted: () => setState(() => _index = 0)),
       const ChatScreen(),
       const ProfileScreen(),

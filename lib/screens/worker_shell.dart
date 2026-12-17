@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import 'worker_dashboard_screen.dart';
 import 'home_jobs_screen.dart';
-import 'worker_my_work_screen.dart';
 import 'chat_screen.dart';
 import 'profile_screen.dart';
 
@@ -17,11 +17,11 @@ class _WorkerShellState extends State<WorkerShell> {
 
   @override
   Widget build(BuildContext context) {
-    final screens = const [
-      HomeJobsScreen(),
-      WorkerMyWorkScreen(),
-      ChatScreen(),
-      ProfileScreen(),
+    final screens = [
+      WorkerDashboardScreen(onFindJobs: () => setState(() => _index = 1)),
+      const HomeJobsScreen(),
+      const ChatScreen(),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
@@ -34,8 +34,8 @@ class _WorkerShellState extends State<WorkerShell> {
         selectedItemColor: AppColors.primaryBrown,
         unselectedItemColor: AppColors.mutedBrown,
         items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
           BottomNavigationBarItem(icon: Icon(Icons.search_rounded), label: 'Find Jobs'),
-          BottomNavigationBarItem(icon: Icon(Icons.work_outline_rounded), label: 'My Work'),
           BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: 'Chats'),
           BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Me'),
         ],

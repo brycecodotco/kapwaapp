@@ -3,12 +3,11 @@ class KapwaUser {
   String name;
   String initials;
   String email;
-  String role; // 'customer', 'worker', 'admin'
+  String role;
   String address;
   String? photoUrl;
   String phone;
   String bio;
-  // Small Business fields for Workers
   bool hasBusiness;
   String businessName;
   String businessServices;
@@ -17,7 +16,7 @@ class KapwaUser {
   double rating;
   int completedJobs;
   bool isVerified;
-  String status; // 'Active', 'Suspended'
+  String status;
   bool roleChosen;
 
   KapwaUser({
@@ -141,6 +140,8 @@ class PaymentTx {
   final double commission;
   final double workerAmount;
   final String method;
+  final String transactionRef;
+  final String? proofUrl;
   String status;
 
   PaymentTx({
@@ -151,6 +152,8 @@ class PaymentTx {
     required this.commission,
     required this.workerAmount,
     required this.method,
+    this.transactionRef = '',
+    this.proofUrl,
     required this.status,
   });
 }

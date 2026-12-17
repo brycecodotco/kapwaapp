@@ -31,7 +31,7 @@ class JobDetailsScreen extends StatelessWidget {
           if (!isCustomer)
             IconButton(
               icon: Icon(
-                isSaved ? Icons.favorite : Icons.favorite_border,
+                isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 color: isSaved ? AppColors.errorBrick : null,
               ),
               onPressed: () => app.toggleSaveJob(liveJob.id),
@@ -39,17 +39,17 @@ class JobDetailsScreen extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              height: 150,
+              height: 155,
               width: double.infinity,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: AppColors.surfaceTan,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.border),
               ),
               child: (liveJob.photoPath != null && liveJob.photoPath!.isNotEmpty)
@@ -161,7 +161,6 @@ class JobDetailsScreen extends StatelessWidget {
               else
                 ...liveJob.applicants.map(
                   (applicant) => Card(
-                    color: AppColors.surface,
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       onTap: () => Navigator.push(
@@ -189,12 +188,12 @@ class JobDetailsScreen extends StatelessWidget {
                           await KapwaLoader.run(
                             context,
                             () => app.bookWorker(liveJob, applicant),
-                            message: 'Booking worker...',
+                            message: 'Approving worker...',
                           );
                           if (!context.mounted) return;
                           Navigator.push(context, kapwaRoute(PaymentScreen(job: liveJob)));
                         },
-                        child: const Text('Book'),
+                        child: const Text('Approve'),
                       ),
                     ),
                   ),
@@ -204,20 +203,23 @@ class JobDetailsScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(16),
-        child: _buildBottomBar(context, app, liveJob, isCustomer, alreadyApplied),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: _buildBottomBar(context, app, liveJob, isCustomer, alreadyApplied),
+        ),
       ),
     );
   }
 
   Widget _categoryBanner(JobPost liveJob) {
+    final catColor = AppColors.categoryColor(liveJob.category);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Chip(label: Text(liveJob.category), backgroundColor: AppColors.surface),
         const SizedBox(height: 6),
-        Icon(HomeJobsScreen.categoryIcon(liveJob.category), color: AppColors.primaryBrown, size: 42),
+        Icon(HomeJobsScreen.categoryIcon(liveJob.category), color: catColor, size: 42),
       ],
     );
   }
@@ -229,109 +231,168 @@ class JobDetailsScreen extends StatelessWidget {
     bool isCustomer,
     bool alreadyApplied,
   ) {
+    final uid = app.currentUser?.id ?? '';
+    final isApprovedPair = liveJob.status != 'Open' &&
+        liveJob.status != 'Removed' &&
+        (liveJob.customerId == uid || liveJob.assignedWorkerId == uid);
+
+    Widget chatBtn() => IconButton.outlined(
+          tooltip: 'Open Chat',
+          style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+          icon: const Icon(Icons.chat_bubble_outline, color: AppColors.primaryBrown),
+          onPressed: () => Navigator.push(context, kapwaRoute(JobChatDetailScreen(job: liveJob))),
+        );
+
     if (liveJob.status == 'Completed') {
       final rated = isCustomer ? liveJob.customerRated : liveJob.workerRated;
-      return ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.goldenTan,
-          foregroundColor: AppColors.cocoaText,
-          minimumSize: const Size.fromHeight(52),
-        ),
-        onPressed: rated ? null : () => Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob))),
-        child: Text(rated ? 'Review Submitted' : 'Rate & Review', style: const TextStyle(fontWeight: FontWeight.bold)),
+      return Row(
+        children: [
+          if (isApprovedPair) ...[chatBtn(), const SizedBox(width: 10)],
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.goldenTan,
+                foregroundColor: AppColors.cocoaText,
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: rated ? null : () => Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob))),
+              child: Text(rated ? 'Review Submitted' : 'Rate & Review', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
       );
     }
 
     if (isCustomer) {
       if (liveJob.status == 'Accepted') {
-        return ElevatedButton(
+        return Row(
+          children: [
+            chatBtn(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryBrown,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: () => Navigator.push(context, kapwaRoute(PaymentScreen(job: liveJob))),
+                child: const Text('Pay to Start Job', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      }
+      if (liveJob.status == 'Awaiting Confirmation' || liveJob.status == 'In Progress') {
+        return Row(
+          children: [
+            chatBtn(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.goldenTan,
+                  foregroundColor: AppColors.cocoaText,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: () async {
+                  await KapwaLoader.run(
+                    context,
+                    () => app.confirmCompletion(liveJob),
+                    message: 'Releasing payment...',
+                  );
+                  if (!context.mounted) return;
+                  Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob)));
+                },
+                child: const Text('Confirm Completion', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      }
+      return const SizedBox.shrink();
+    } else {
+      // Worker Side
+      if (liveJob.assignedWorkerId == uid && liveJob.status == 'Accepted') {
+        return ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primaryBrown,
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(52),
           ),
-          onPressed: () => Navigator.push(context, kapwaRoute(PaymentScreen(job: liveJob))),
-          child: const Text('Pay to Start Job', style: TextStyle(fontWeight: FontWeight.bold)),
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('Approved! Chat with Client', style: TextStyle(fontWeight: FontWeight.bold)),
+          onPressed: () => Navigator.push(context, kapwaRoute(JobChatDetailScreen(job: liveJob))),
         );
       }
-      if (liveJob.status == 'Awaiting Confirmation' || liveJob.status == 'In Progress') {
-        return ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.goldenTan,
-            foregroundColor: AppColors.cocoaText,
-            minimumSize: const Size.fromHeight(52),
-          ),
-          onPressed: () async {
-            await KapwaLoader.run(
-              context,
-              () => app.confirmCompletion(liveJob),
-              message: 'Releasing payment...',
-            );
-            if (!context.mounted) return;
-            Navigator.push(context, kapwaRoute(RatingScreen(job: liveJob)));
-          },
-          child: const Text('Confirm Completion & Release Pay', style: TextStyle(fontWeight: FontWeight.bold)),
-        );
-      }
-      return const SizedBox.shrink();
-    } else {
-      if (liveJob.status == 'In Progress' && liveJob.assignedWorkerId == app.currentUser?.id) {
-        return ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.goldenTan,
-            foregroundColor: AppColors.cocoaText,
-            minimumSize: const Size.fromHeight(52),
-          ),
-          onPressed: () async {
-            await KapwaLoader.run(
-              context,
-              () => app.markJobDone(liveJob),
-              message: 'Updating status...',
-            );
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Marked as done! Waiting for client confirmation.')),
-            );
-          },
-          child: const Text('Mark as Done', style: TextStyle(fontWeight: FontWeight.bold)),
-        );
-      }
-      if (liveJob.status != 'Open') return const SizedBox.shrink();
-
-      return Row(
-        children: [
-          IconButton.outlined(
-            icon: const Icon(Icons.chat_bubble_outline),
-            onPressed: () => Navigator.push(context, kapwaRoute(JobChatDetailScreen(job: liveJob))),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryBrown,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: alreadyApplied
-                  ? null
-                  : () async {
-                      await KapwaLoader.run(
-                        context,
-                        () => app.applyToJob(liveJob),
-                        message: 'Sending application...',
-                      );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Application sent!')),
-                      );
-                    },
-              child: Text(
-                alreadyApplied ? 'Already Applied' : 'Apply now',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+      if (liveJob.assignedWorkerId == uid && liveJob.status == 'In Progress') {
+        return Row(
+          children: [
+            chatBtn(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.goldenTan,
+                  foregroundColor: AppColors.cocoaText,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: () async {
+                  await KapwaLoader.run(
+                    context,
+                    () => app.markJobDone(liveJob),
+                    message: 'Updating status...',
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Marked as done! Waiting for client confirmation.')),
+                  );
+                },
+                child: const Text('Mark as Done', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
+          ],
+        );
+      }
+      if (liveJob.assignedWorkerId == uid && liveJob.status == 'Awaiting Confirmation') {
+        return ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryBrown,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(52),
           ),
-        ],
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('Chat with Client', style: TextStyle(fontWeight: FontWeight.bold)),
+          onPressed: () => Navigator.push(context, kapwaRoute(JobChatDetailScreen(job: liveJob))),
+        );
+      }
+
+      if (liveJob.status != 'Open') return const SizedBox.shrink();
+
+      // Open job: No chat until approved! Only Apply button.
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryBrown,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(52),
+        ),
+        onPressed: alreadyApplied
+            ? null
+            : () async {
+                await KapwaLoader.run(
+                  context,
+                  () => app.applyToJob(liveJob),
+                  message: 'Sending application...',
+                );
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Application sent! Chat unlocks once approved.')),
+                );
+              },
+        child: Text(
+          alreadyApplied ? 'Applied • Waiting for Approval' : 'Apply now',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       );
     }
   }

@@ -113,7 +113,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 isExpanded: true,
                 value: _selRegion,
                 hint: const Text('Select Region'),
-                items: _regions.map((r) => DropdownMenuItem(value: r, child: Text(r.name))).toList(),
+                items: _regions.map((r) => DropdownMenuItem(value: r, child: Text(r.name, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) async {
                   setState(() {
                     _selRegion = val;
@@ -144,7 +144,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 isExpanded: true,
                 value: _selCity,
                 hint: const Text('Select City / Municipality'),
-                items: _cities.map((c) => DropdownMenuItem(value: c, child: Text(c.name))).toList(),
+                items: _cities.map((c) => DropdownMenuItem(value: c, child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) async {
                   setState(() {
                     _selCity = val;
@@ -173,7 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 isExpanded: true,
                 value: _selBarangay,
                 hint: const Text('Select Barangay'),
-                items: _barangays.map((b) => DropdownMenuItem(value: b, child: Text(b.name))).toList(),
+                items: _barangays.map((b) => DropdownMenuItem(value: b, child: Text(b.name, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) => setState(() => _selBarangay = val),
               ),
               const SizedBox(height: 24),

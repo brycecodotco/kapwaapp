@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import 'kapwa_logo.dart';
 
-/// Smooth slide + fade page transition
 Route<T> kapwaRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 300),
+    transitionDuration: const Duration(milliseconds: 280),
     pageBuilder: (_, __, ___) => page,
     transitionsBuilder: (_, animation, __, child) {
       final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0.05, 0), end: Offset.zero).animate(curved),
+          position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(curved),
           child: child,
         ),
       );
@@ -20,7 +20,6 @@ Route<T> kapwaRoute<T>(Widget page) {
   );
 }
 
-/// Smooth entrance animation for cards and sections
 class AnimatedEntrance extends StatefulWidget {
   final Widget child;
   final int delayMs;
@@ -38,9 +37,9 @@ class _AnimatedEntranceState extends State<AnimatedEntrance> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _slide = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(_fade);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(_fade);
     Future.delayed(Duration(milliseconds: widget.delayMs), () {
       if (mounted) _ctrl.forward();
     });
@@ -54,15 +53,10 @@ class _AnimatedEntranceState extends State<AnimatedEntrance> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fade,
-      child: SlideTransition(position: _slide, child: widget.child),
-    );
+    return FadeTransition(opacity: _fade, child: SlideTransition(position: _slide, child: widget.child));
   }
 }
 
-/// Shows an animated loading screen ONLY if a request takes > 500ms,
-/// updates text if > 3s, and times out cleanly after 20s.
 class KapwaLoader {
   static Future<T> run<T>(
     BuildContext context,
@@ -78,7 +72,7 @@ class KapwaLoader {
       showGeneralDialog(
         context: context,
         barrierDismissible: false,
-        barrierColor: AppColors.cocoaText.withAlpha(180),
+        barrierColor: AppColors.cocoaText.withAlpha(170),
         transitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (_, __, ___) => PopScope(
           canPop: false,
@@ -118,10 +112,7 @@ class _LoadingScreenBodyState extends State<_LoadingScreenBody> with SingleTicke
   @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
+    _pulseCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
   }
 
   @override
@@ -133,7 +124,7 @@ class _LoadingScreenBodyState extends State<_LoadingScreenBody> with SingleTicke
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.background.withAlpha(235),
+      color: AppColors.background.withAlpha(240),
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -144,31 +135,12 @@ class _LoadingScreenBodyState extends State<_LoadingScreenBody> with SingleTicke
                 scale: Tween<double>(begin: 0.94, end: 1.06).animate(
                   CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
                 ),
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryBrown,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryBrown.withAlpha(80),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    'K',
-                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: AppColors.surface),
-                  ),
-                ),
+                child: const KapwaLogo(size: 76),
               ),
               const SizedBox(height: 24),
               const SizedBox(
-                width: 32,
-                height: 32,
+                width: 30,
+                height: 30,
                 child: CircularProgressIndicator(color: AppColors.caramel, strokeWidth: 3),
               ),
               const SizedBox(height: 18),
@@ -180,11 +152,7 @@ class _LoadingScreenBodyState extends State<_LoadingScreenBody> with SingleTicke
                     text,
                     key: ValueKey(text),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.cocoaText,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: const TextStyle(color: AppColors.cocoaText, fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
